@@ -1,3 +1,4 @@
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -5,15 +6,15 @@
 @layer base {
   :root {
     --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
+    --foreground: 222 47% 11%;
 
     --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
+    --card-foreground: 222 47% 11%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
+    --popover-foreground: 222 47% 11%;
 
-    --primary: 222.2 47.4% 11.2%;
+    --primary: 210 100% 50%;
     --primary-foreground: 210 40% 98%;
 
     --secondary: 210 40% 96.1%;
@@ -35,19 +36,12 @@
     --radius: 0.5rem;
 
     --sidebar-background: 0 0% 98%;
-
     --sidebar-foreground: 240 5.3% 26.1%;
-
     --sidebar-primary: 240 5.9% 10%;
-
     --sidebar-primary-foreground: 0 0% 98%;
-
     --sidebar-accent: 240 4.8% 95.9%;
-
     --sidebar-accent-foreground: 240 5.9% 10%;
-
     --sidebar-border: 220 13% 91%;
-
     --sidebar-ring: 217.2 91.2% 59.8%;
   }
 
@@ -97,5 +91,66 @@
 
   body {
     @apply bg-background text-foreground;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+}
+
+@layer components {
+  .heading-xl {
+    @apply text-5xl font-bold tracking-tight leading-tight md:text-6xl;
+  }
+  
+  .heading-lg {
+    @apply text-4xl font-bold tracking-tight leading-tight;
+  }
+  
+  .heading-md {
+    @apply text-3xl font-bold tracking-tight leading-tight;
+  }
+  
+  .heading-sm {
+    @apply text-2xl font-semibold tracking-tight leading-tight;
+  }
+  
+  .paragraph-lg {
+    @apply text-lg leading-relaxed;
+  }
+  
+  .paragraph {
+    @apply text-base leading-relaxed;
+  }
+  
+  .paragraph-sm {
+    @apply text-sm leading-relaxed;
+  }
+  
+  .tag {
+    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
+  }
+  
+  .btn-shine {
+    @apply relative overflow-hidden bg-primary text-primary-foreground hover:bg-primary/90;
+  }
+
+  .btn-shine::after {
+    @apply absolute top-0 -right-1/4 w-1/2 h-full bg-white/20 skew-x-[-20deg] transform transition-all duration-1000;
+    content: "";
+  }
+
+  .btn-shine:hover::after {
+    @apply -right-full;
+    transition: all 0.6s ease;
+  }
+  
+  .glass-panel {
+    @apply bg-white/80 backdrop-blur-md border border-white/20 shadow-lg;
+  }
+
+  .badge-owner {
+    @apply bg-primary/20 text-primary;
+  }
+  
+  .badge-premium {
+    @apply bg-amber-500/20 text-amber-700;
   }
 }
