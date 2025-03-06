@@ -3,20 +3,20 @@ import { CheckCircle } from "lucide-react";
 
 const benefits = [
   {
-    title: "Acceso a todos los cursos",
-    description: "Obtén acceso ilimitado a todos los cursos disponibles en la plataforma sin costo adicional."
+    title: "Acceso a miles de cursos y MBAs",
+    description: "Obtén acceso ilimitado a miles de cursos y programas MBA disponibles en la plataforma sin costo adicional."
+  },
+  {
+    title: "Ingresos mensuales",
+    description: "Recibe ingresos cada mes como propietario de la universidad, participando en la distribución de beneficios."
   },
   {
     title: "Certificaciones gratuitas",
-    description: "Recibe certificados oficiales de todos los cursos que completes, sin cargos adicionales."
+    description: "Recibe certificados oficiales de todos los cursos y MBAs que completes, sin cargos adicionales."
   },
   {
     title: "Voz en decisiones",
-    description: "Participa en las decisiones sobre nuevos cursos, características y la dirección de la universidad."
-  },
-  {
-    title: "Eventos exclusivos",
-    description: "Acceso a webinars, masterclasses y eventos solo para dueños de Jobersity."
+    description: "Participa en las decisiones sobre nuevos cursos, características y la dirección de la universidad del futuro."
   }
 ];
 
