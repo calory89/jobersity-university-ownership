@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { saveLeadSafe, uploadCv, utm, leadCount, flushPending, leadId, queueCvForAi } from "@/lib/jb";
 import { WISE_PRO_URL } from "@/lib/auth";
 import { T, Lang, detectCountry, detectLang, emailSuggestion, DIAL, CITIES } from "@/lib/i18n";
+import CitySearch, { LANGS } from "@/components/CitySearch";
 
 type Step = "start" | "scan" | "email" | "whatsapp" | "where" | "role" | "done";
 type Plan = "free" | "pro";
@@ -57,6 +58,8 @@ export default function Index({ forced }: { forced?: Lang }) {
   const [cities, setCities] = useState((saved.cities as string) || "");
   const [role, setRole] = useState((saved.role as string) || "");
   const [seniority, setSeniority] = useState((saved.seniority as string) || "");
+  const [langs, setLangs] = useState<string[]>(() => (Array.isArray(saved.langs) ? (saved.langs as string[]) : lang === "en" ? ["en"] : ["es", "en"]));
+  const [cityCc, setCityCc] = useState((saved.cityCc as string) || "");
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(false);
   const [count, setCount] = useState<number | null>(null);
@@ -88,11 +91,11 @@ export default function Index({ forced }: { forced?: Lang }) {
   // guardar progreso para retomar
   useEffect(() => {
     try {
-      localStorage.setItem(FLOW_KEY, JSON.stringify({ step, plan, fileName, email, wa, waGiven, mode, cities, role, seniority, proAsked }));
+      localStorage.setItem(FLOW_KEY, JSON.stringify({ step, plan, fileName, email, wa, waGiven, mode, cities, role, seniority, proAsked, langs, cityCc }));
     } catch {
       /* nada */
     }
-  }, [step, plan, fileName, email, wa, waGiven, mode, cities, role, seniority, proAsked]);
+  }, [step, plan, fileName, email, wa, waGiven, mode, cities, role, seniority, proAsked, langs, cityCc]);
 
   // animación de escaneo
   useEffect(() => {
@@ -171,15 +174,16 @@ export default function Index({ forced }: { forced?: Lang }) {
     e.preventDefault();
     if (!mode) return setErr(t.err_mode);
     if (mode !== "remote" && !cities.trim()) return setErr(t.err_cities);
-    saveLeadSafe({ work_mode: mode, cities: cities.trim() || undefined, last_step: "where" });
+    saveLeadSafe({ work_mode: mode, cities: cities.trim() || undefined, country: mode !== "remote" && cityCc ? cityCc : undefined, last_step: "where" });
     setStep("role");
   }
 
   async function onRole(e: React.FormEvent) {
     e.preventDefault();
     if (role.trim().length < 2) return setErr(lang === "es" ? "Escribe el puesto que buscas." : "Tell us the role you want.");
+    if (!langs.length) return setErr(lang === "es" ? "Elige al menos un idioma." : "Pick at least one language.");
     setBusy(true);
-    await saveLeadSafe({ target_role: role.trim() || undefined, seniority: seniority || undefined, plan, last_step: "done" });
+    await saveLeadSafe({ target_role: role.trim() || undefined, seniority: seniority || undefined, languages: langs, plan, last_step: "done" });
     setBusy(false);
     setStep("done");
   }
@@ -224,7 +228,7 @@ export default function Index({ forced }: { forced?: Lang }) {
 
   const suggestion = step === "email" ? emailSuggestion(email) : null;
   const numIdx = NUMBERED.indexOf(step);
-  const cityChips = CITIES[country] || CITIES._;
+  const cityChips = Array.from(new Set([...(CITIES[country] || CITIES._), ...cities.split(",").map((x) => x.trim()).filter(Boolean)]));
   const btn =
     "inline-flex items-center justify-center rounded-xl px-6 py-3.5 text-[15px] font-bold text-white transition hover:brightness-95 active:scale-[.99] disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2";
   const input =
@@ -480,7 +484,14 @@ export default function Index({ forced }: { forced?: Lang }) {
                           );
                         })}
                       </div>
-                      <input className={`${input} mt-2.5`} style={{ borderColor: LINE }} placeholder={t.cities_ph} value={cities} onChange={(e) => setCities(e.target.value)} aria-label={t.cities} />
+                      <CitySearch
+                        lang={lang}
+                        className="mt-2.5"
+                        onPick={(c) => {
+                          if (!cities.toLowerCase().split(",").map((x) => x.trim()).includes(c.name.toLowerCase())) toggleCity(c.name);
+                          if (c.cc && !cityCc) setCityCc(c.cc);
+                        }}
+                      />
                     </div>
                   )}
                   <button className={`${btn} mt-4 w-full`} style={{ background: RED }}>{lang === "es" ? "Continuar →" : "Continue →"}</button>
@@ -497,6 +508,17 @@ export default function Index({ forced }: { forced?: Lang }) {
                         {s}
                       </button>
                     ))}
+                  </div>
+                  <p className="mt-5 text-sm font-bold">{lang === "es" ? "¿En qué idiomas puedes trabajar?" : "Which languages can you work in?"}</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {LANGS.map(([k, l]) => {
+                      const on = langs.includes(k);
+                      return (
+                        <button type="button" key={k} onClick={() => setLangs(on ? langs.filter((x) => x !== k) : [...langs, k])} className={chip(on)} style={on ? { background: INK, borderColor: INK } : { borderColor: LINE }} aria-pressed={on}>
+                          {on ? "✓ " : ""}{l}
+                        </button>
+                      );
+                    })}
                   </div>
                   <button disabled={busy} className={`${btn} mt-4 w-full`} style={{ background: RED }}>{t.activate}</button>
                 </form>
