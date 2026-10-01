@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { saveLeadSafe, uploadCv, utm, leadCount, flushPending } from "@/lib/jb";
+import { saveLeadSafe, uploadCv, utm, leadCount, flushPending, leadId } from "@/lib/jb";
+import { WISE_PRO_URL } from "@/lib/auth";
 import { T, Lang, detectCountry, detectLang, emailSuggestion, DIAL, CITIES } from "@/lib/i18n";
 
 type Step = "start" | "scan" | "email" | "whatsapp" | "where" | "role" | "done";
@@ -175,6 +176,7 @@ export default function Index({ forced }: { forced?: Lang }) {
 
   async function onRole(e: React.FormEvent) {
     e.preventDefault();
+    if (role.trim().length < 2) return setErr(lang === "es" ? "Escribe el puesto que buscas." : "Tell us the role you want.");
     setBusy(true);
     await saveLeadSafe({ target_role: role.trim() || undefined, seniority: seniority || undefined, plan, last_step: "done" });
     setBusy(false);
@@ -187,11 +189,16 @@ export default function Index({ forced }: { forced?: Lang }) {
     setStep(i > 0 ? order[i - 1] : "start");
   }
 
+  function payPro() {
+    setProAsked(true);
+    saveLeadSafe({ plan: "pro_interest", pro_clicked: true });
+    window.open(WISE_PRO_URL, "_blank", "noopener");
+  }
+
   function startWith(p: Plan) {
     setPlan(p);
     if (step === "done" && p === "pro") {
-      setProAsked(true);
-      saveLeadSafe({ plan: "pro_interest" });
+      payPro();
     } else if (step === "done") {
       setStep("start");
     }
@@ -499,17 +506,20 @@ export default function Index({ forced }: { forced?: Lang }) {
                   <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full text-2xl" style={{ background: SOFT }}>🌙</div>
                   <h2 className="mt-3 text-2xl font-extrabold">{t.done_t}</h2>
                   <p className="mt-2" style={{ color: MUTED }}>{t.done_s(waGiven)}</p>
-                  {plan === "pro" || proAsked ? (
-                    <p className="mt-5 rounded-2xl p-4 text-sm font-semibold" style={{ background: SOFT, color: RED_DARK }}>{t.pro_ok}</p>
+                  <a href={`/panel/${leadId()}`} className={`${btn} mt-5 w-full`} style={{ background: INK }}>
+                    {lang === "es" ? "Ver mi panel →" : "Open my dashboard →"}
+                  </a>
+                  {proAsked ? (
+                    <div className="mt-4 rounded-2xl p-4 text-sm font-semibold" style={{ background: SOFT, color: RED_DARK }}>
+                      {t.pro_ok}{" "}
+                      <a href={WISE_PRO_URL} target="_blank" rel="noopener noreferrer" className="underline">{lang === "es" ? "Abrir el pago" : "Open payment"}</a>
+                    </div>
                   ) : (
                     <div className="mt-5 rounded-2xl border p-5 text-left" style={{ borderColor: LINE }}>
                       <p className="font-extrabold">{t.pro_q}</p>
                       <p className="mt-1 text-sm" style={{ color: MUTED }}>{t.pro_s}</p>
                       <button
-                        onClick={() => {
-                          setProAsked(true);
-                          saveLeadSafe({ plan: "pro_interest" });
-                        }}
+                        onClick={payPro}
                         className={`${btn} mt-4 w-full`}
                         style={{ background: RED }}
                       >
@@ -638,7 +648,7 @@ export default function Index({ forced }: { forced?: Lang }) {
           </div>
           <div className="flex items-center gap-3">
             {LangSwitch}
-            <span>© {new Date().getFullYear()} Jobersity</span>
+            <span>© {new Date().getFullYear()} Jobersity · Equinox Investment Group LLC</span>
           </div>
         </div>
       </footer>

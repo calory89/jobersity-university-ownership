@@ -9,7 +9,7 @@ const DOCS = {
     es: {
       title: "Política de privacidad",
       body: [
-        ["Quiénes somos", "Jobersity (jobersity.com) es un servicio que busca ofertas de empleo y aplica a ellas en nombre de sus usuarios. Contacto: hello@jobersity.com."],
+        ["Quiénes somos", "Jobersity (jobersity.com) es un servicio de Equinox Investment Group LLC, 30 N Gould St Ste N, Sheridan, WY 82801, EE. UU., que busca ofertas de empleo y aplica a ellas en nombre de sus usuarios. Contacto: hello@jobersity.com."],
         ["Qué datos tratamos", "Tu CV o la URL de tu perfil de LinkedIn, tu email, tu WhatsApp si nos lo das, tus preferencias (remoto, ciudades, puesto, nivel), tu idioma y país aproximado, y la página desde la que llegaste."],
         ["Para qué", "Únicamente para buscarte ofertas de trabajo, aplicar a ellas en tu nombre y avisarte cuando una empresa quiera entrevistarte. Base legal: tu consentimiento y la prestación del servicio que nos pides."],
         ["Con quién los compartimos", "Solo con las empresas a las que aplicamos por ti y con los proveedores técnicos que alojan el servicio. Nunca vendemos tus datos."],
@@ -21,7 +21,7 @@ const DOCS = {
     en: {
       title: "Privacy policy",
       body: [
-        ["Who we are", "Jobersity (jobersity.com) is a service that finds job openings and applies to them on behalf of its users. Contact: hello@jobersity.com."],
+        ["Who we are", "Jobersity (jobersity.com) is a service of Equinox Investment Group LLC, 30 N Gould St Ste N, Sheridan, WY 82801, USA, that finds job openings and applies to them on behalf of its users. Contact: hello@jobersity.com."],
         ["What data we process", "Your CV or LinkedIn profile URL, your email, your WhatsApp if you give it to us, your preferences (remote, cities, role, seniority), your language and approximate country, and the page you came from."],
         ["Why", "Only to find you jobs, apply on your behalf and tell you when a company wants to interview you. Legal basis: your consent and providing the service you ask for."],
         ["Who we share it with", "Only the companies we apply to for you and the technical providers that host the service. We never sell your data."],
@@ -40,7 +40,7 @@ const DOCS = {
         ["Plan gratuito", "Incluye búsqueda diaria de ofertas, hasta 10 aplicaciones al mes y avisos por email y WhatsApp."],
         ["Plan Pro", "65 € al mes, sin permanencia. Si en un mes de Pro no consigues al menos 1 entrevista, te devolvemos el importe de ese mes. Para pedirlo, escribe a hello@jobersity.com."],
         ["Tu información", "Debes darnos información veraz. Si tu CV contiene datos falsos, podemos dejar de prestarte el servicio."],
-        ["Contacto", "hello@jobersity.com"],
+        ["Titular y contacto", "Equinox Investment Group LLC · 30 N Gould St Ste N, Sheridan, WY 82801, EE. UU. · hello@jobersity.com"],
       ],
     },
     en: {
@@ -51,7 +51,7 @@ const DOCS = {
         ["Free plan", "Includes daily job search, up to 10 applications a month, and email and WhatsApp alerts."],
         ["Pro plan", "€65 a month, no lock-in. If you don't get at least 1 interview in a month of Pro, we refund that month. To claim it, email hello@jobersity.com."],
         ["Your information", "You must give us truthful information. If your CV contains false data, we may stop providing the service."],
-        ["Contact", "hello@jobersity.com"],
+        ["Owner and contact", "Equinox Investment Group LLC · 30 N Gould St Ste N, Sheridan, WY 82801, USA · hello@jobersity.com"],
       ],
     },
   },

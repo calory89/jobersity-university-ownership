@@ -1,0 +1,583 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { getSession, signIn, signUp, signOut, sendReset, updatePassword, sessionFromHash, rpc, signedCvUrl, Session } from "@/lib/auth";
+
+const ADMIN_EMAIL = "rrppspain@gmail.com";
+const RED = "#E8192C";
+const INK = "#111827";
+const MUTED = "#6B7280";
+const LINE = "#ECECEC";
+const SOFT = "#FFF4F4";
+
+type Lead = Record<string, any>;
+type Match = { id: number; score: number; reason: string; status: string; title: string; company: string; location: string; remote: boolean; url: string; source: string; posted_at: string; updated_at: string };
+type Stats = Record<string, any>;
+
+const STATUS: Record<string, { es: string; bg: string; fg: string }> = {
+  found: { es: "Encontrada", bg: "#F3F4F6", fg: "#374151" },
+  applied: { es: "Aplicada", bg: "#EEF2FF", fg: "#3730A3" },
+  interview: { es: "Entrevista", bg: "#DCFCE7", fg: "#166534" },
+  offer: { es: "Oferta", bg: "#FEF9C3", fg: "#854D0E" },
+  rejected: { es: "Descartada", bg: "#FEE2E2", fg: "#991B1B" },
+  hidden: { es: "Oculta", bg: "#F3F4F6", fg: "#9CA3AF" },
+};
+
+const STEP_ES: Record<string, string> = { cv: "Subió CV", linkedin: "Pegó LinkedIn", email: "Dio email", whatsapp: "Dio WhatsApp", where: "Eligió dónde", done: "Alta completa" };
+
+function fmtDate(s?: string) {
+  if (!s) return "—";
+  const d = new Date(s);
+  return d.toLocaleDateString("es-ES", { day: "2-digit", month: "short" }) + " " + d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+}
+
+function Badge({ children, bg, fg }: { children: React.ReactNode; bg: string; fg: string }) {
+  return <span className="inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: bg, color: fg }}>{children}</span>;
+}
+
+function planBadge(l: Lead) {
+  if (l.paid_at) return <Badge bg="#DCFCE7" fg="#166534">PRO pagado</Badge>;
+  if (l.pro_clicked_at || l.plan === "pro_interest" || l.plan === "pro") return <Badge bg={SOFT} fg={RED}>Interés Pro</Badge>;
+  return <Badge bg="#F3F4F6" fg="#6B7280">Gratis</Badge>;
+}
+
+/* ───────────── LOGIN ───────────── */
+function Login({ onIn }: { onIn: (s: Session) => void }) {
+  const [exists, setExists] = useState<boolean | null>(null);
+  const [mode, setMode] = useState<"login" | "create" | "reset" | "newpass">("login");
+  const [pw, setPw] = useState("");
+  const [pw2, setPw2] = useState("");
+  const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [recovery, setRecovery] = useState<Session | null>(null);
+
+  useEffect(() => {
+    const h = sessionFromHash();
+    if (h && h.type === "recovery") {
+      setRecovery(h.session);
+      setMode("newpass");
+    } else if (h) {
+      onIn(h.session);
+      return;
+    }
+    rpc<boolean>("jb_admin_exists").then((x) => {
+      setExists(x);
+      if (!h) setMode(x ? "login" : "create");
+    }).catch(() => setExists(true));
+  }, [onIn]);
+
+  async function go(e: React.FormEvent) {
+    e.preventDefault();
+    setErr("");
+    setMsg("");
+    try {
+      setBusy(true);
+      if (mode === "create" || mode === "newpass") {
+        if (pw.length < 10) throw new Error("Mínimo 10 caracteres.");
+        if (pw !== pw2) throw new Error("Las contraseñas no coinciden.");
+      }
+      if (mode === "create") {
+        const r = await signUp(ADMIN_EMAIL, pw);
+        if (r === "confirm") setMsg(`Te hemos enviado un email a ${ADMIN_EMAIL} para confirmar. Ábrelo y vuelve aquí.`);
+        else onIn(r);
+      } else if (mode === "login") {
+        onIn(await signIn(ADMIN_EMAIL, pw));
+      } else if (mode === "reset") {
+        await sendReset(ADMIN_EMAIL, `${window.location.origin}/admin`);
+        setMsg(`Enlace enviado a ${ADMIN_EMAIL}.`);
+      } else if (mode === "newpass" && recovery) {
+        await updatePassword(recovery.access_token, pw);
+        onIn(recovery);
+      }
+    } catch (x) {
+      const m = (x as Error).message || "Error";
+      setErr(/invalid login/i.test(m) ? "Contraseña incorrecta." : /not confirmed/i.test(m) ? "Falta confirmar el email: revisa tu bandeja." : m);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const input = "w-full rounded-xl border px-4 py-3 text-[16px] outline-none focus:border-[#E8192C]";
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-[#FAFAFA] px-4" style={{ fontFamily: "Inter, system-ui, sans-serif", color: INK }}>
+      <form onSubmit={go} className="w-full max-w-sm rounded-3xl border bg-white p-7 shadow-sm" style={{ borderColor: LINE }}>
+        <div className="flex items-center gap-2 text-lg font-extrabold">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg text-white" style={{ background: RED }}>J</span> Jobersity · Admin
+        </div>
+        <h1 className="mt-6 text-2xl font-extrabold">
+          {mode === "create" ? "Crea tu contraseña" : mode === "reset" ? "Recuperar acceso" : mode === "newpass" ? "Nueva contraseña" : "Entrar"}
+        </h1>
+        <p className="mt-1 text-sm" style={{ color: MUTED }}>{ADMIN_EMAIL}</p>
+        {exists === null && mode !== "newpass" ? (
+          <p className="mt-6 text-sm" style={{ color: MUTED }}>Cargando…</p>
+        ) : (
+          <>
+            {mode !== "reset" && (
+              <input className={`${input} mt-5`} style={{ borderColor: LINE }} type="password" placeholder="Contraseña" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete={mode === "login" ? "current-password" : "new-password"} autoFocus />
+            )}
+            {(mode === "create" || mode === "newpass") && (
+              <input className={`${input} mt-3`} style={{ borderColor: LINE }} type="password" placeholder="Repite la contraseña" value={pw2} onChange={(e) => setPw2(e.target.value)} autoComplete="new-password" />
+            )}
+            <button disabled={busy} className="mt-4 w-full rounded-xl py-3 font-bold text-white disabled:opacity-60" style={{ background: RED }}>
+              {busy ? "…" : mode === "create" ? "Crear y entrar" : mode === "reset" ? "Enviar enlace" : mode === "newpass" ? "Guardar y entrar" : "Entrar"}
+            </button>
+            {mode === "login" && (
+              <button type="button" onClick={() => setMode("reset")} className="mt-3 w-full text-sm underline" style={{ color: MUTED }}>¿Olvidaste la contraseña?</button>
+            )}
+            {mode === "reset" && (
+              <button type="button" onClick={() => setMode("login")} className="mt-3 w-full text-sm underline" style={{ color: MUTED }}>Volver</button>
+            )}
+          </>
+        )}
+        {err && <p role="alert" className="mt-3 text-sm font-semibold" style={{ color: RED }}>{err}</p>}
+        {msg && <p className="mt-3 rounded-xl p-3 text-sm font-semibold" style={{ background: SOFT, color: INK }}>{msg}</p>}
+      </form>
+    </div>
+  );
+}
+
+/* ───────────── DASHBOARD ───────────── */
+export default function Admin() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [checking, setChecking] = useState(true);
+  const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    document.title = "Admin · Jobersity";
+    getSession().then((s) => {
+      setSession(s);
+      setChecking(false);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!session) return;
+    rpc<boolean>("jb_is_admin", {}, session.access_token).then(setIsAdmin).catch(() => setIsAdmin(false));
+  }, [session]);
+
+  const onIn = useCallback((s: Session) => setSession(s), []);
+
+  if (checking) return null;
+  if (!session) return <Login onIn={onIn} />;
+  if (isAdmin === false)
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-white p-6 text-center" style={{ fontFamily: "Inter, system-ui, sans-serif" }}>
+        <p className="text-lg font-bold">Esta cuenta no tiene acceso de administrador.</p>
+        <button className="underline" onClick={() => { signOut(); setSession(null); }}>Salir</button>
+      </div>
+    );
+  if (isAdmin === null) return null;
+  return <Dashboard session={session} onOut={() => { signOut(); setSession(null); }} />;
+}
+
+function Dashboard({ session, onOut }: { session: Session; onOut: () => void }) {
+  const [tab, setTab] = useState<"resumen" | "usuarios">("resumen");
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [q, setQ] = useState("");
+  const [filter, setFilter] = useState("todos");
+  const [open, setOpen] = useState<Lead | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [toast, setToast] = useState("");
+
+  const token = session.access_token;
+  const call = useCallback(async <T,>(fn: string, args: Record<string, unknown> = {}) => {
+    const s = await getSession();
+    return rpc<T>(fn, args, s?.access_token || token);
+  }, [token]);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [s, l] = await Promise.all([call<Stats>("jb_admin_stats"), call<Lead[]>("jb_admin_leads")]);
+      setStats(s);
+      setLeads(l || []);
+    } catch (e) {
+      setToast((e as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  }, [call]);
+
+  useEffect(() => {
+    load();
+    const iv = setInterval(load, 60000);
+    return () => clearInterval(iv);
+  }, [load]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(""), 3500);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  const filtered = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    return leads.filter((l) => {
+      if (filter === "completos" && l.last_step !== "done") return false;
+      if (filter === "pro" && !(l.pro_clicked_at || l.plan === "pro_interest" || l.plan === "pro") ) return false;
+      if (filter === "pagados" && !l.paid_at) return false;
+      if (filter === "cv" && !l.cv_path) return false;
+      if (filter === "linkedin" && !l.linkedin_url) return false;
+      if (filter === "sinemail" && l.email) return false;
+      if (!s) return true;
+      return [l.email, l.target_role, l.cities, l.linkedin_url, l.cv_filename, l.whatsapp, l.country, l.name, l.admin_notes].some((v) => String(v || "").toLowerCase().includes(s));
+    });
+  }, [leads, q, filter]);
+
+  function exportCsv() {
+    const cols = ["created_at", "email", "name", "whatsapp", "target_role", "seniority", "work_mode", "cities", "country", "lang", "source", "linkedin_url", "cv_filename", "last_step", "plan", "pro_clicked_at", "paid_at", "payment_ref", "matches", "applied", "interviews", "admin_notes"];
+    const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const csv = [cols.join(","), ...filtered.map((l) => cols.map((c) => esc(l[c])).join(","))].join("\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }));
+    a.download = `jobersity-usuarios-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+  }
+
+  return (
+    <div className="min-h-screen bg-[#FAFAFA]" style={{ fontFamily: "Inter, system-ui, sans-serif", color: INK }}>
+      <header className="sticky top-0 z-20 border-b bg-white" style={{ borderColor: LINE }}>
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3">
+          <div className="flex items-center gap-2 font-extrabold">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg text-white" style={{ background: RED }}>J</span>
+            <span className="hidden sm:inline">Jobersity · Admin</span>
+          </div>
+          <div className="flex items-center gap-1 rounded-xl p-1" style={{ background: "#F3F4F6" }}>
+            {(["resumen", "usuarios"] as const).map((t) => (
+              <button key={t} onClick={() => setTab(t)} className="rounded-lg px-3 py-1.5 text-sm font-bold capitalize" style={tab === t ? { background: "#fff", boxShadow: "0 1px 2px rgba(0,0,0,.08)" } : { color: MUTED }}>
+                {t}
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center gap-3 text-sm">
+            <button onClick={load} className="font-semibold" style={{ color: MUTED }}>{loading ? "…" : "↻"}</button>
+            <button onClick={onOut} className="font-semibold" style={{ color: MUTED }}>Salir</button>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-7xl px-4 py-6">
+        {tab === "resumen" && stats && <Resumen stats={stats} call={call} onDone={(m) => { setToast(m); load(); }} />}
+        {tab === "usuarios" && (
+          <div>
+            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+              <input className="w-full rounded-xl border bg-white px-4 py-2.5 md:max-w-sm" style={{ borderColor: LINE }} placeholder="Buscar email, puesto, ciudad, LinkedIn…" value={q} onChange={(e) => setQ(e.target.value)} />
+              <div className="flex flex-wrap items-center gap-2">
+                {[
+                  ["todos", "Todos"],
+                  ["completos", "Alta completa"],
+                  ["pro", "Interés Pro"],
+                  ["pagados", "Pagados"],
+                  ["cv", "Con CV"],
+                  ["linkedin", "Con LinkedIn"],
+                  ["sinemail", "Sin email"],
+                ].map(([k, l]) => (
+                  <button key={k} onClick={() => setFilter(k)} className="rounded-full border px-3 py-1.5 text-xs font-bold" style={filter === k ? { background: INK, color: "#fff", borderColor: INK } : { borderColor: LINE, background: "#fff" }}>
+                    {l}
+                  </button>
+                ))}
+                <button onClick={exportCsv} className="rounded-full px-3 py-1.5 text-xs font-bold text-white" style={{ background: RED }}>CSV</button>
+              </div>
+            </div>
+            <p className="mt-3 text-xs" style={{ color: MUTED }}>{filtered.length} de {leads.length}</p>
+            <div className="mt-2 overflow-x-auto rounded-2xl border bg-white" style={{ borderColor: LINE }}>
+              <table className="w-full min-w-[900px] text-left text-sm">
+                <thead className="text-[11px] uppercase tracking-wide" style={{ color: MUTED }}>
+                  <tr className="border-b" style={{ borderColor: LINE }}>
+                    <th className="px-4 py-3">Fecha</th>
+                    <th className="px-4 py-3">Usuario</th>
+                    <th className="px-4 py-3">Busca</th>
+                    <th className="px-4 py-3">Dónde</th>
+                    <th className="px-4 py-3">Perfil</th>
+                    <th className="px-4 py-3">Plan</th>
+                    <th className="px-4 py-3">Ofertas</th>
+                    <th className="px-4 py-3">Paso</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((l) => (
+                    <tr key={l.id} onClick={() => setOpen(l)} className="cursor-pointer border-b hover:bg-[#FFF8F8]" style={{ borderColor: LINE }}>
+                      <td className="whitespace-nowrap px-4 py-3" style={{ color: MUTED }}>{fmtDate(l.created_at)}</td>
+                      <td className="px-4 py-3">
+                        <div className="font-semibold">{l.email || <span style={{ color: MUTED }}>sin email</span>}</div>
+                        <div className="text-xs" style={{ color: MUTED }}>{[l.whatsapp, l.country, l.lang].filter(Boolean).join(" · ")}</div>
+                      </td>
+                      <td className="px-4 py-3">{[l.target_role, l.seniority].filter(Boolean).join(" · ") || "—"}</td>
+                      <td className="px-4 py-3">{l.work_mode === "remote" ? "Remoto" : l.cities || (l.work_mode === "both" ? "Ambos" : "—")}</td>
+                      <td className="px-4 py-3">
+                        <div className="flex gap-1.5">
+                          {l.cv_path && <Badge bg="#F3F4F6" fg={INK}>CV</Badge>}
+                          {l.linkedin_url && <Badge bg="#E0EDFF" fg="#0A66C2">in</Badge>}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">{planBadge(l)}</td>
+                      <td className="px-4 py-3 text-xs"><b>{l.matches}</b> · {l.applied} apl · {l.interviews} ent</td>
+                      <td className="px-4 py-3 text-xs" style={{ color: MUTED }}>{STEP_ES[l.last_step] || l.last_step || "—"}</td>
+                    </tr>
+                  ))}
+                  {!filtered.length && (
+                    <tr>
+                      <td colSpan={8} className="px-4 py-10 text-center" style={{ color: MUTED }}>Sin usuarios todavía.</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </main>
+
+      {open && <LeadDrawer lead={open} call={call} onClose={() => setOpen(null)} onChanged={(m) => { setToast(m); load(); }} />}
+      {toast && <div className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-lg" style={{ background: INK }}>{toast}</div>}
+    </div>
+  );
+}
+
+type Call = <T>(fn: string, args?: Record<string, unknown>) => Promise<T>;
+
+function Resumen({ stats, call, onDone }: { stats: Stats; call: Call; onDone: (m: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  const kpis: [string, number, string?][] = [
+    ["Usuarios", stats.leads],
+    ["Últimas 24 h", stats.today],
+    ["Últimos 7 días", stats.week],
+    ["Alta completa", stats.completed],
+    ["Con email", stats.with_email],
+    ["Con WhatsApp", stats.with_whatsapp],
+    ["Con CV", stats.with_cv],
+    ["Con LinkedIn", stats.with_linkedin],
+    ["Interés Pro", stats.pro_interest, RED],
+    ["Pro pagados", stats.paid, "#166534"],
+    ["Ofertas en base", stats.jobs],
+    ["Coincidencias", stats.matches],
+    ["Aplicadas", stats.applied],
+    ["Entrevistas", stats.interviews, "#166534"],
+  ];
+  const daily: { d: string; n: number }[] = stats.daily || [];
+  const max = Math.max(1, ...daily.map((x) => x.n));
+  const funnelOrder = ["cv", "linkedin", "email", "whatsapp", "where", "done"];
+  const funnel = stats.funnel || {};
+  const countries = Object.entries(stats.countries || {}).sort((a, b) => Number(b[1]) - Number(a[1]));
+  const conv = stats.leads ? Math.round((stats.completed / stats.leads) * 100) : 0;
+  const mrr = (stats.paid || 0) * 65;
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+        {kpis.map(([k, v, c]) => (
+          <div key={k} className="rounded-2xl border bg-white p-4" style={{ borderColor: LINE }}>
+            <div className="text-[11px] font-bold uppercase tracking-wide" style={{ color: MUTED }}>{k}</div>
+            <div className="mt-1 text-2xl font-extrabold" style={{ color: c || INK }}>{Number(v || 0).toLocaleString("es-ES")}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <div className="rounded-2xl border bg-white p-5 lg:col-span-2" style={{ borderColor: LINE }}>
+          <div className="flex items-baseline justify-between">
+            <h3 className="font-extrabold">Altas por día (30 días)</h3>
+            <span className="text-xs" style={{ color: MUTED }}>Conversión a alta completa: <b style={{ color: INK }}>{conv}%</b> · MRR Pro: <b style={{ color: INK }}>{mrr.toLocaleString("es-ES")} €</b></span>
+          </div>
+          <div className="mt-4 flex h-40 items-end gap-1">
+            {daily.length ? daily.map((x) => (
+              <div key={x.d} className="group relative max-w-[28px] flex-1">
+                <div className="w-full rounded-t" style={{ height: `${(x.n / max) * 150}px`, minHeight: 3, background: RED }} />
+                <div className="pointer-events-none absolute -top-7 left-1/2 hidden -translate-x-1/2 whitespace-nowrap rounded bg-black px-1.5 py-0.5 text-[10px] text-white group-hover:block">{x.d.slice(5)} · {x.n}</div>
+              </div>
+            )) : <p className="text-sm" style={{ color: MUTED }}>Aún no hay datos.</p>}
+          </div>
+        </div>
+        <div className="rounded-2xl border bg-white p-5" style={{ borderColor: LINE }}>
+          <h3 className="font-extrabold">Dónde se quedan</h3>
+          <div className="mt-4 space-y-2.5">
+            {funnelOrder.map((k) => {
+              const n = Number(funnel[k] || 0);
+              const pct = stats.leads ? (n / stats.leads) * 100 : 0;
+              return (
+                <div key={k}>
+                  <div className="flex justify-between text-sm"><span>{STEP_ES[k]}</span><b>{n}</b></div>
+                  <div className="mt-1 h-2 rounded-full" style={{ background: "#F3F4F6" }}><div className="h-2 rounded-full" style={{ width: `${pct}%`, background: k === "done" ? "#16A34A" : RED }} /></div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <div className="rounded-2xl border bg-white p-5" style={{ borderColor: LINE }}>
+          <h3 className="font-extrabold">Países</h3>
+          <div className="mt-3 space-y-1.5 text-sm">
+            {countries.length ? countries.map(([c, n]) => <div key={c} className="flex justify-between"><span>{c === "?" ? "Desconocido" : c}</span><b>{String(n)}</b></div>) : <p style={{ color: MUTED }}>—</p>}
+          </div>
+        </div>
+        <div className="rounded-2xl border bg-white p-5 lg:col-span-2" style={{ borderColor: LINE }}>
+          <h3 className="font-extrabold">Motor de búsqueda</h3>
+          <p className="mt-2 text-sm leading-relaxed" style={{ color: MUTED }}>
+            Cada 6 h se descargan ofertas nuevas (Remotive para remoto mundial y Arbeitnow para Europa) y cada hora se cruzan con el puesto, el nivel, las ciudades y la preferencia de remoto de cada usuario. Al terminar el alta se buscan al momento.
+          </p>
+          <button
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                const r = await call<Record<string, number>>("jb_admin_fetch_jobs");
+                onDone(`Ofertas actualizadas: ${r.total} en base`);
+              } catch (e) {
+                onDone((e as Error).message);
+              } finally {
+                setBusy(false);
+              }
+            }}
+            className="mt-4 rounded-xl px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60"
+            style={{ background: INK }}
+          >
+            {busy ? "Descargando…" : "Descargar ofertas ahora"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function LeadDrawer({ lead, call, onClose, onChanged }: { lead: Lead; call: Call; onClose: () => void; onChanged: (m: string) => void }) {
+  const [matches, setMatches] = useState<Match[] | null>(null);
+  const [notes, setNotes] = useState(lead.admin_notes || "");
+  const [role, setRole] = useState(lead.target_role || "");
+  const [payRef, setPayRef] = useState(lead.payment_ref || "");
+  const [busy, setBusy] = useState("");
+  const panelUrl = `${window.location.origin}/panel/${lead.id}`;
+
+  const loadMatches = useCallback(() => call<Match[]>("jb_admin_lead_matches", { p_id: lead.id }).then(setMatches).catch(() => setMatches([])), [call, lead.id]);
+  useEffect(() => {
+    loadMatches();
+  }, [loadMatches]);
+
+  async function act(label: string, fn: () => Promise<unknown>, msg: string) {
+    setBusy(label);
+    try {
+      await fn();
+      onChanged(msg);
+    } catch (e) {
+      onChanged((e as Error).message);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function openCv() {
+    const s = await getSession();
+    const u = s && lead.cv_path ? await signedCvUrl(lead.cv_path, s.access_token) : null;
+    if (u) window.open(u, "_blank", "noopener");
+    else onChanged("No se pudo abrir el CV");
+  }
+
+  const wa = lead.whatsapp ? `https://wa.me/${String(lead.whatsapp).replace(/\D/g, "")}` : null;
+  const row = (k: string, v: React.ReactNode) => (
+    <div className="flex justify-between gap-4 border-b py-2 text-sm" style={{ borderColor: LINE }}>
+      <span style={{ color: MUTED }}>{k}</span>
+      <span className="text-right font-medium">{v || "—"}</span>
+    </div>
+  );
+
+  return (
+    <div className="fixed inset-0 z-40 flex justify-end bg-black/30" onClick={onClose}>
+      <aside className="h-full w-full max-w-xl overflow-y-auto bg-white p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-extrabold">{lead.email || "Sin email"}</h2>
+            <p className="text-sm" style={{ color: MUTED }}>Alta {fmtDate(lead.created_at)} · {planBadge(lead)}</p>
+          </div>
+          <button onClick={onClose} className="text-2xl leading-none" style={{ color: MUTED }}>×</button>
+        </div>
+
+        <div className="mt-4 flex flex-wrap gap-2">
+          {lead.email && <a className="rounded-xl border px-3 py-2 text-sm font-bold" style={{ borderColor: LINE }} href={`mailto:${lead.email}`}>✉️ Email</a>}
+          {wa && <a className="rounded-xl px-3 py-2 text-sm font-bold text-white" style={{ background: "#1FAF55" }} href={wa} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
+          {lead.linkedin_url && <a className="rounded-xl px-3 py-2 text-sm font-bold text-white" style={{ background: "#0A66C2" }} href={lead.linkedin_url} target="_blank" rel="noopener noreferrer">LinkedIn</a>}
+          {lead.cv_path && <button onClick={openCv} className="rounded-xl px-3 py-2 text-sm font-bold text-white" style={{ background: INK }}>📄 Ver CV</button>}
+          <button onClick={() => { navigator.clipboard?.writeText(panelUrl); onChanged("Enlace del panel copiado"); }} className="rounded-xl border px-3 py-2 text-sm font-bold" style={{ borderColor: LINE }}>🔗 Panel del usuario</button>
+        </div>
+
+        <div className="mt-5">
+          {row("Puesto", lead.target_role)}
+          {row("Nivel", lead.seniority)}
+          {row("Dónde", lead.work_mode === "remote" ? "Remoto" : [lead.work_mode === "both" ? "Remoto o" : "", lead.cities].filter(Boolean).join(" "))}
+          {row("WhatsApp", lead.whatsapp)}
+          {row("País / idioma", [lead.country, lead.lang].filter(Boolean).join(" · "))}
+          {row("CV", lead.cv_filename)}
+          {row("Último paso", STEP_ES[lead.last_step] || lead.last_step)}
+          {row("Clic en Pro", lead.pro_clicked_at ? fmtDate(lead.pro_clicked_at) : null)}
+          {row("Origen", lead.utm && Object.keys(lead.utm).length ? Object.entries(lead.utm).map(([k, v]) => `${k}=${v}`).join(" ") : lead.referrer)}
+          {row("Panel visto", lead.panel_seen_at ? fmtDate(lead.panel_seen_at) : null)}
+        </div>
+
+        <div className="mt-5 grid gap-3">
+          <label className="text-xs font-bold uppercase" style={{ color: MUTED }}>Puesto que busca (ajústalo y vuelve a buscar)</label>
+          <div className="flex gap-2">
+            <input className="flex-1 rounded-xl border px-3 py-2" style={{ borderColor: LINE }} value={role} onChange={(e) => setRole(e.target.value)} />
+            <button disabled={!!busy} onClick={() => act("role", async () => { await call("jb_admin_update_lead", { p_id: lead.id, p: { target_role: role } }); await call("jb_admin_rematch", { p_id: lead.id }); await loadMatches(); }, "Puesto guardado y búsqueda lanzada")} className="rounded-xl px-3 py-2 text-sm font-bold text-white" style={{ background: RED }}>
+              {busy === "role" ? "…" : "Buscar"}
+            </button>
+          </div>
+
+          <label className="mt-2 text-xs font-bold uppercase" style={{ color: MUTED }}>Pago Pro</label>
+          <div className="flex flex-wrap gap-2">
+            <input className="flex-1 rounded-xl border px-3 py-2" style={{ borderColor: LINE }} placeholder="Referencia del pago (Wise/Stripe)" value={payRef} onChange={(e) => setPayRef(e.target.value)} />
+            {lead.paid_at ? (
+              <button onClick={() => act("pay", () => call("jb_admin_update_lead", { p_id: lead.id, p: { paid: false } }), "Marcado como no pagado")} className="rounded-xl border px-3 py-2 text-sm font-bold" style={{ borderColor: LINE }}>Quitar pago</button>
+            ) : (
+              <button onClick={() => act("pay", () => call("jb_admin_update_lead", { p_id: lead.id, p: { paid: true, plan: "pro", payment_ref: payRef } }), "Marcado como Pro pagado")} className="rounded-xl px-3 py-2 text-sm font-bold text-white" style={{ background: "#16A34A" }}>Marcar pagado</button>
+            )}
+          </div>
+
+          <label className="mt-2 text-xs font-bold uppercase" style={{ color: MUTED }}>Notas internas</label>
+          <textarea className="min-h-[80px] rounded-xl border px-3 py-2" style={{ borderColor: LINE }} value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <button onClick={() => act("notes", () => call("jb_admin_update_lead", { p_id: lead.id, p: { admin_notes: notes } }), "Notas guardadas")} className="justify-self-start rounded-xl border px-3 py-2 text-sm font-bold" style={{ borderColor: LINE }}>Guardar notas</button>
+        </div>
+
+        <div className="mt-6">
+          <h3 className="font-extrabold">Ofertas para este usuario {matches ? `(${matches.length})` : ""}</h3>
+          <div className="mt-3 space-y-2">
+            {matches === null && <p className="text-sm" style={{ color: MUTED }}>Cargando…</p>}
+            {matches && !matches.length && <p className="text-sm" style={{ color: MUTED }}>Aún no hay ofertas. Ajusta el puesto y pulsa Buscar.</p>}
+            {matches?.map((m) => (
+              <div key={m.id} className="rounded-xl border p-3" style={{ borderColor: LINE }}>
+                <div className="flex items-start justify-between gap-3">
+                  <a href={m.url} target="_blank" rel="noopener noreferrer" className="font-semibold hover:underline">{m.title}</a>
+                  <span className="text-xs font-bold" style={{ color: RED }}>{m.score}</span>
+                </div>
+                <div className="mt-0.5 text-xs" style={{ color: MUTED }}>{[m.company, m.location, m.remote ? "Remoto" : "", m.source].filter(Boolean).join(" · ")}</div>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {Object.entries(STATUS).map(([k, s]) => (
+                    <button
+                      key={k}
+                      onClick={async () => {
+                        await call("jb_admin_set_match", { p_match: m.id, p_status: k });
+                        setMatches((prev) => prev?.map((x) => (x.id === m.id ? { ...x, status: k } : x)) || null);
+                      }}
+                      className="rounded-full px-2 py-0.5 text-[11px] font-bold"
+                      style={m.status === k ? { background: s.fg, color: "#fff" } : { background: s.bg, color: s.fg }}
+                    >
+                      {s.es}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <button
+          onClick={() => {
+            if (window.confirm("¿Borrar este usuario y sus datos? No se puede deshacer.")) act("del", () => call("jb_admin_delete_lead", { p_id: lead.id }), "Usuario borrado").then(onClose);
+          }}
+          className="mt-8 text-sm font-semibold underline"
+          style={{ color: RED }}
+        >
+          Borrar usuario (RGPD)
+        </button>
+      </aside>
+    </div>
+  );
+}
