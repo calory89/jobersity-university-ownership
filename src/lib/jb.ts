@@ -101,6 +101,28 @@ export async function saveLeadSafe(p: Record<string, unknown>): Promise<void> {
     /* nada */
   }
 }
+// Envía el CV a la IA para que lo lea (solo PDF o texto, hasta 4,5 MB)
+export async function queueCvForAi(file: File): Promise<boolean> {
+  const media = /\.pdf$/i.test(file.name) || file.type === "application/pdf" ? "application/pdf" : /\.txt$/i.test(file.name) ? "text/plain" : "";
+  if (!media || file.size > 4_500_000) return false;
+  try {
+    const b64: string = await new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(String(r.result).split(",")[1] || "");
+      r.onerror = () => rej(r.error);
+      r.readAsDataURL(file);
+    });
+    const resp = await fetch(`${SB_URL}/rest/v1/rpc/jb_queue_cv`, {
+      method: "POST",
+      headers: { ...H, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_id: leadId(), p_b64: b64, p_media: media }),
+    });
+    return resp.ok;
+  } catch {
+    return false;
+  }
+}
+
 export async function flushPending(): Promise<void> {
   try {
     const q: Record<string, unknown>[] = JSON.parse(localStorage.getItem(QKEY) || "[]");

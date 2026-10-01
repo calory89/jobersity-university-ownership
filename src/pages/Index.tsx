@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { saveLeadSafe, uploadCv, utm, leadCount, flushPending, leadId } from "@/lib/jb";
+import { saveLeadSafe, uploadCv, utm, leadCount, flushPending, leadId, queueCvForAi } from "@/lib/jb";
 import { WISE_PRO_URL } from "@/lib/auth";
 import { T, Lang, detectCountry, detectLang, emailSuggestion, DIAL, CITIES } from "@/lib/i18n";
 
@@ -134,7 +134,8 @@ export default function Index({ forced }: { forced?: Lang }) {
     setFileName(f.name);
     setStep("scan");
     const path = await uploadCv(f);
-    saveLeadSafe({ ...meta(), source: "cv", cv_filename: f.name, cv_path: path ?? undefined, last_step: "cv" });
+    await saveLeadSafe({ ...meta(), source: "cv", cv_filename: f.name, cv_path: path ?? undefined, last_step: "cv" });
+    queueCvForAi(f);
   }
 
   function submitLinkedin(raw: string) {

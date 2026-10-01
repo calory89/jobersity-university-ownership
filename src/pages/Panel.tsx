@@ -11,7 +11,7 @@ const SOFT = "#FFF4F4";
 
 type M = { id: number; score: number; reason: string; status: string; title: string; company: string; location: string; remote: boolean; url: string; posted_at: string };
 type P = {
-  lead: { email: string; name: string; source: string; cv_filename: string; linkedin_url: string; work_mode: string; cities: string; target_role: string; seniority: string; plan: string; paid: boolean; created_at: string; whatsapp: string };
+  lead: { email: string; name: string; source: string; cv_filename: string; linkedin_url: string; work_mode: string; cities: string; target_role: string; seniority: string; plan: string; paid: boolean; created_at: string; whatsapp: string; ai_pending?: boolean; ai?: { headline?: string; summary?: string; roles?: string[]; skills?: string[]; years?: number } | null };
   stats: { found: number; applied: number; interviews: number };
   matches: M[];
 } | null;
@@ -27,6 +27,7 @@ const TX = {
     pro_t: "Pásate a Pro y asegúrate la entrevista", pro_s: "Aplicaciones ilimitadas, email directo al recruiter y al menos 1 entrevista al mes o te devolvemos el dinero.",
     pro_btn: "Activar Pro · 65 €/mes", pro_on: "Pro activo", save: "Guarda este enlace: es tu acceso privado al panel.",
     match: "coincidencia",
+    ai_t: "Tu perfil según nuestra IA", ai_wait: "Nuestra IA está leyendo tu CV…",
   },
   en: {
     title: "Your dashboard", hello: "Your agent is working", sub: "See, in real time, the jobs your agent matched and where we've applied for you.",
@@ -38,6 +39,7 @@ const TX = {
     pro_t: "Go Pro and lock in your interview", pro_s: "Unlimited applications, direct email to the recruiter and at least 1 interview a month or your money back.",
     pro_btn: "Activate Pro · €65/month", pro_on: "Pro active", save: "Save this link: it's your private access to the dashboard.",
     match: "match",
+    ai_t: "Your profile, read by our AI", ai_wait: "Our AI is reading your CV…",
   },
 };
 
@@ -61,7 +63,7 @@ export default function Panel() {
     if (!id) return setData(null);
     const load = () => rpc<P>("jb_panel", { p_id: id }).then(setData).catch(() => setData(null));
     load();
-    const iv = setInterval(load, 60000);
+    const iv = setInterval(load, 20000);
     return () => clearInterval(iv);
   }, [id, lang, t.title]);
 
@@ -117,6 +119,29 @@ export default function Panel() {
           <span style={{ color: MUTED }}>{t.profile}:</span> <b>{lead.cv_filename || (lead.linkedin_url ? "LinkedIn" : "—")}</b>
         </div>
 
+        {(lead.ai || lead.ai_pending) && (
+          <div className="mt-4 rounded-2xl border bg-white p-4" style={{ borderColor: LINE }}>
+            <p className="text-xs font-bold uppercase tracking-wide" style={{ color: RED }}>🤖 {t.ai_t}</p>
+            {lead.ai ? (
+              <>
+                {lead.ai.headline && <p className="mt-1 font-bold">{lead.ai.headline}</p>}
+                {lead.ai.summary && <p className="mt-1 text-sm leading-relaxed" style={{ color: MUTED }}>{lead.ai.summary}</p>}
+                {!!lead.ai.roles?.length && (
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {lead.ai.roles.map((r) => (
+                      <span key={r} className="rounded-full px-2.5 py-1 text-xs font-bold" style={{ background: SOFT, color: RED }}>{r}</span>
+                    ))}
+                  </div>
+                )}
+              </>
+            ) : (
+              <p className="mt-1 flex items-center gap-2 text-sm" style={{ color: MUTED }}>
+                <span className="h-2 w-2 animate-pulse rounded-full" style={{ background: RED }} /> {t.ai_wait}
+              </p>
+            )}
+          </div>
+        )}
+
         {!lead.paid ? (
           <div className="mt-4 flex flex-col items-start justify-between gap-3 rounded-2xl p-5 text-white md:flex-row md:items-center" style={{ background: RED }}>
             <div>
@@ -148,13 +173,13 @@ export default function Panel() {
                   <div className="min-w-0">
                     <h3 className="font-bold leading-snug">{m.title}</h3>
                     <p className="mt-0.5 text-sm" style={{ color: MUTED }}>{[m.company, m.location, m.remote ? t.remote : ""].filter(Boolean).join(" · ")}</p>
+                    {m.reason && <p className="mt-2 text-sm">{m.reason}</p>}
                   </div>
                   <span className="whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold" style={{ background: bg, color: fg }}>{t.status[m.status] || m.status}</span>
                 </div>
                 <div className="mt-3 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2 text-xs" style={{ color: MUTED }}>
                     <span className="rounded-full px-2 py-0.5 font-bold" style={{ background: SOFT, color: RED }}>{m.score}% {t.match}</span>
-                    <span className="hidden sm:inline">{m.reason}</span>
                   </div>
                   <a href={m.url} target="_blank" rel="noopener noreferrer" className="text-sm font-bold" style={{ color: RED }}>{t.see} →</a>
                 </div>

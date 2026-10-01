@@ -404,6 +404,8 @@ function Resumen({ stats, call, onDone }: { stats: Stats; call: Call; onDone: (m
         </div>
       </div>
 
+      <AiCard call={call} onDone={onDone} />
+
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="rounded-2xl border bg-white p-5" style={{ borderColor: LINE }}>
           <h3 className="font-extrabold">Países</h3>
@@ -436,6 +438,66 @@ function Resumen({ stats, call, onDone }: { stats: Stats; call: Call; onDone: (m
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+function AiCard({ call, onDone }: { call: Call; onDone: (m: string) => void }) {
+  const [st, setSt] = useState<Record<string, any> | null>(null);
+  const [key, setKey] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(() => call<Record<string, any>>("jb_admin_ai_status").then(setSt).catch(() => null), [call]);
+  useEffect(() => {
+    load();
+    const iv = setInterval(load, 20000);
+    return () => clearInterval(iv);
+  }, [load]);
+  return (
+    <div className="rounded-2xl border bg-white p-5" style={{ borderColor: LINE }}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="font-extrabold">🤖 IA (Claude)</h3>
+        {st && (
+          <span className="rounded-full px-2.5 py-1 text-xs font-bold" style={st.configured ? { background: "#DCFCE7", color: "#166534" } : { background: SOFT, color: RED }}>
+            {st.configured ? `Conectada · clave ••••${st.last4}` : "Sin clave"}
+          </span>
+        )}
+      </div>
+      <p className="mt-2 text-sm leading-relaxed" style={{ color: MUTED }}>
+        Cuando alguien sube su CV en PDF, la IA lo lee en menos de 1 minuto (puestos, habilidades, nivel, resumen), busca ofertas con ese perfil y puntúa cada una del 0 al 100 con el motivo. Las que no encajan (menos de 35) se ocultan.
+      </p>
+      {st && (
+        <div className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-5">
+          {[["En cola", st.pending], ["CVs leídos", st.cv_done], ["Errores", st.errors], ["Llamadas 24 h", st.calls_24h], ["Tokens 24 h", Number(st.tokens_24h || 0).toLocaleString("es-ES")]].map(([k, v]) => (
+            <div key={String(k)} className="rounded-xl p-2.5" style={{ background: "#F9FAFB" }}>
+              <div className="text-[11px] font-bold uppercase" style={{ color: MUTED }}>{k}</div>
+              <div className="font-extrabold">{String(v ?? 0)}</div>
+            </div>
+          ))}
+        </div>
+      )}
+      {st?.last_error && <p className="mt-2 text-xs" style={{ color: RED }}>Último error ({fmtDate(st.last_error_at)}): {String(st.last_error).slice(0, 180)}</p>}
+      <form
+        className="mt-4 flex flex-col gap-2 sm:flex-row"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (!key.trim()) return;
+          setBusy(true);
+          try {
+            await call("jb_admin_set_ai_key", { p_key: key.trim() });
+            setKey("");
+            onDone("Clave guardada y probada: la IA responde ✓");
+            load();
+          } catch (x) {
+            onDone((x as Error).message);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <input className="flex-1 rounded-xl border px-3 py-2.5" style={{ borderColor: LINE }} type="password" autoComplete="off" placeholder={st?.configured ? "Pega una clave nueva para cambiarla (sk-ant-…)" : "Pega aquí tu clave de la Claude API (sk-ant-…)"} value={key} onChange={(e) => setKey(e.target.value)} />
+        <button disabled={busy} className="rounded-xl px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60" style={{ background: RED }}>{busy ? "Probando…" : "Guardar y probar"}</button>
+      </form>
+      <p className="mt-2 text-xs" style={{ color: MUTED }}>La clave se guarda cifrada en la base de datos y nunca vuelve a mostrarse ni sale al navegador.</p>
     </div>
   );
 }
@@ -512,6 +574,38 @@ function LeadDrawer({ lead, call, onClose, onChanged }: { lead: Lead; call: Call
           {row("Panel visto", lead.panel_seen_at ? fmtDate(lead.panel_seen_at) : null)}
         </div>
 
+        <div className="mt-5 rounded-2xl p-4" style={{ background: SOFT }}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-extrabold">🤖 Perfil leído por la IA</h3>
+            <button
+              disabled={!!busy}
+              onClick={() => act("ai", async () => { await call("jb_admin_ai_rerank", { p_id: lead.id }); setTimeout(loadMatches, 75000); }, "Re-puntuando con IA: en ~1 minuto se actualizan las ofertas")}
+              className="rounded-xl px-3 py-1.5 text-xs font-bold text-white"
+              style={{ background: INK }}
+            >
+              {busy === "ai" ? "…" : "Re-puntuar ofertas con IA"}
+            </button>
+          </div>
+          {lead.profile ? (
+            <div className="mt-2 space-y-2 text-sm">
+              {lead.profile.headline && <p className="font-bold">{lead.profile.headline}</p>}
+              {lead.profile.summary && <p style={{ color: MUTED }}>{lead.profile.summary}</p>}
+              <p><span style={{ color: MUTED }}>Nivel:</span> <b>{lead.profile.seniority || "—"}</b> · <span style={{ color: MUTED }}>Experiencia:</span> <b>{lead.profile.years_experience ?? "—"} años</b> · <span style={{ color: MUTED }}>Ubicación:</span> <b>{lead.profile.location || "—"}</b></p>
+              {!!lead.profile.roles?.length && (
+                <div className="flex flex-wrap gap-1.5">{lead.profile.roles.map((r: string) => <Badge key={r} bg="#fff" fg={RED}>{r}</Badge>)}</div>
+              )}
+              {!!lead.profile.skills?.length && (
+                <div className="flex flex-wrap gap-1.5">{lead.profile.skills.map((r: string) => <Badge key={r} bg="#fff" fg={INK}>{r}</Badge>)}</div>
+              )}
+              {!!lead.profile.languages?.length && <p className="text-xs" style={{ color: MUTED }}>Idiomas: {lead.profile.languages.join(", ")}</p>}
+            </div>
+          ) : (
+            <p className="mt-2 text-sm" style={{ color: MUTED }}>
+              {lead.cv_path ? "La IA aún no ha leído este CV (lee PDF; tarda ~1 min tras subirlo)." : "Sin CV: la IA puntúa las ofertas con el puesto que escribió."}
+            </p>
+          )}
+        </div>
+
         <div className="mt-5 grid gap-3">
           <label className="text-xs font-bold uppercase" style={{ color: MUTED }}>Puesto que busca (ajústalo y vuelve a buscar)</label>
           <div className="flex gap-2">
@@ -548,6 +642,7 @@ function LeadDrawer({ lead, call, onClose, onChanged }: { lead: Lead; call: Call
                   <span className="text-xs font-bold" style={{ color: RED }}>{m.score}</span>
                 </div>
                 <div className="mt-0.5 text-xs" style={{ color: MUTED }}>{[m.company, m.location, m.remote ? "Remoto" : "", m.source].filter(Boolean).join(" · ")}</div>
+                {m.reason && <div className="mt-1 text-xs font-medium">{m.reason}</div>}
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {Object.entries(STATUS).map(([k, s]) => (
                     <button
