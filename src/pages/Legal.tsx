@@ -1,0 +1,82 @@
+import { useEffect } from "react";
+import { Link } from "react-router-dom";
+import { detectCountry, detectLang } from "@/lib/i18n";
+
+const RED = "#E8192C";
+
+const DOCS = {
+  privacy: {
+    es: {
+      title: "Política de privacidad",
+      body: [
+        ["Quiénes somos", "Jobersity (jobersity.com) es un servicio que busca ofertas de empleo y aplica a ellas en nombre de sus usuarios. Contacto: hello@jobersity.com."],
+        ["Qué datos tratamos", "Tu CV o la URL de tu perfil de LinkedIn, tu email, tu WhatsApp si nos lo das, tus preferencias (remoto, ciudades, puesto, nivel), tu idioma y país aproximado, y la página desde la que llegaste."],
+        ["Para qué", "Únicamente para buscarte ofertas de trabajo, aplicar a ellas en tu nombre y avisarte cuando una empresa quiera entrevistarte. Base legal: tu consentimiento y la prestación del servicio que nos pides."],
+        ["Con quién los compartimos", "Solo con las empresas a las que aplicamos por ti y con los proveedores técnicos que alojan el servicio. Nunca vendemos tus datos."],
+        ["Cuánto tiempo", "Mientras tengas el servicio activo. Si nos pides que los borremos, los eliminamos."],
+        ["Tus derechos", "Puedes pedir acceso, rectificación, borrado, oposición o portabilidad de tus datos escribiendo a hello@jobersity.com. También puedes reclamar ante la autoridad de protección de datos de tu país."],
+        ["Cookies", "No usamos cookies de publicidad. Guardamos en tu navegador solo lo necesario para recordar tu idioma y tu progreso en el formulario."],
+      ],
+    },
+    en: {
+      title: "Privacy policy",
+      body: [
+        ["Who we are", "Jobersity (jobersity.com) is a service that finds job openings and applies to them on behalf of its users. Contact: hello@jobersity.com."],
+        ["What data we process", "Your CV or LinkedIn profile URL, your email, your WhatsApp if you give it to us, your preferences (remote, cities, role, seniority), your language and approximate country, and the page you came from."],
+        ["Why", "Only to find you jobs, apply on your behalf and tell you when a company wants to interview you. Legal basis: your consent and providing the service you ask for."],
+        ["Who we share it with", "Only the companies we apply to for you and the technical providers that host the service. We never sell your data."],
+        ["How long", "While your service is active. If you ask us to delete your data, we delete it."],
+        ["Your rights", "You can request access, correction, deletion, objection or portability by emailing hello@jobersity.com. You can also complain to your country's data protection authority."],
+        ["Cookies", "We don't use advertising cookies. We only store in your browser what's needed to remember your language and your progress in the form."],
+      ],
+    },
+  },
+  terms: {
+    es: {
+      title: "Términos del servicio",
+      body: [
+        ["El servicio", "Jobersity busca ofertas que encajan con tu perfil, aplica en tu nombre y te avisa de las entrevistas. No garantizamos un empleo: las decisiones de contratación son de cada empresa."],
+        ["Tu autorización", "Al usar Jobersity nos autorizas a enviar tu CV y tus datos de contacto a las empresas cuyas ofertas encajen con tus preferencias."],
+        ["Plan gratuito", "Incluye búsqueda diaria de ofertas, hasta 10 aplicaciones al mes y avisos por email y WhatsApp."],
+        ["Plan Pro", "65 € al mes, sin permanencia. Si en un mes de Pro no consigues al menos 1 entrevista, te devolvemos el importe de ese mes. Para pedirlo, escribe a hello@jobersity.com."],
+        ["Tu información", "Debes darnos información veraz. Si tu CV contiene datos falsos, podemos dejar de prestarte el servicio."],
+        ["Contacto", "hello@jobersity.com"],
+      ],
+    },
+    en: {
+      title: "Terms of service",
+      body: [
+        ["The service", "Jobersity finds jobs that fit your profile, applies on your behalf and tells you about interviews. We don't guarantee a job: hiring decisions belong to each company."],
+        ["Your authorisation", "By using Jobersity you authorise us to send your CV and contact details to companies whose openings match your preferences."],
+        ["Free plan", "Includes daily job search, up to 10 applications a month, and email and WhatsApp alerts."],
+        ["Pro plan", "€65 a month, no lock-in. If you don't get at least 1 interview in a month of Pro, we refund that month. To claim it, email hello@jobersity.com."],
+        ["Your information", "You must give us truthful information. If your CV contains false data, we may stop providing the service."],
+        ["Contact", "hello@jobersity.com"],
+      ],
+    },
+  },
+} as const;
+
+export default function Legal({ doc }: { doc: "privacy" | "terms" }) {
+  const lang = detectLang(detectCountry());
+  const d = DOCS[doc][lang];
+  useEffect(() => {
+    document.title = `${d.title} · Jobersity`;
+    document.documentElement.lang = lang;
+    window.scrollTo(0, 0);
+  }, [d.title, lang]);
+  return (
+    <div className="min-h-screen bg-white text-gray-900" style={{ fontFamily: "Inter, system-ui, sans-serif" }}>
+      <div className="mx-auto max-w-2xl px-4 py-10 md:py-16">
+        <Link to="/" className="text-sm font-bold" style={{ color: RED }}>← jobersity.com</Link>
+        <h1 className="mt-6 text-3xl font-extrabold md:text-4xl">{d.title}</h1>
+        {d.body.map(([h, p]) => (
+          <section key={h} className="mt-7">
+            <h2 className="text-lg font-bold">{h}</h2>
+            <p className="mt-2 leading-relaxed text-gray-600">{p}</p>
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}

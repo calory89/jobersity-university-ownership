@@ -87,3 +87,28 @@ export async function leadCount(): Promise<number | null> {
     return null;
   }
 }
+
+// Cola de reintento: si una llamada falla (sin red), se guarda y se reenvía al volver.
+const QKEY = "jb_pending";
+export async function saveLeadSafe(p: Record<string, unknown>): Promise<void> {
+  const ok = await saveLead(p);
+  if (ok) return;
+  try {
+    const q = JSON.parse(localStorage.getItem(QKEY) || "[]");
+    q.push(p);
+    localStorage.setItem(QKEY, JSON.stringify(q.slice(-20)));
+  } catch {
+    /* nada */
+  }
+}
+export async function flushPending(): Promise<void> {
+  try {
+    const q: Record<string, unknown>[] = JSON.parse(localStorage.getItem(QKEY) || "[]");
+    if (!q.length) return;
+    const left: Record<string, unknown>[] = [];
+    for (const p of q) if (!(await saveLead(p))) left.push(p);
+    localStorage.setItem(QKEY, JSON.stringify(left));
+  } catch {
+    /* nada */
+  }
+}
