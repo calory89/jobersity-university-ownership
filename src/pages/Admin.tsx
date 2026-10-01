@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { getSession, signIn, signUp, signOut, sendReset, updatePassword, sessionFromHash, rpc, signedCvUrl, Session } from "@/lib/auth";
+import { getSession, signIn, signOut, updatePassword, sessionFromHash, rpc, signedCvUrl, Session } from "@/lib/auth";
 
 const ADMIN_EMAIL = "rrppspain@gmail.com";
 const RED = "#E8192C";
@@ -45,6 +45,7 @@ function Login({ onIn }: { onIn: (s: Session) => void }) {
   const [mode, setMode] = useState<"login" | "create" | "reset" | "newpass">("login");
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
+  const [code, setCode] = useState("");
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -71,19 +72,17 @@ function Login({ onIn }: { onIn: (s: Session) => void }) {
     setMsg("");
     try {
       setBusy(true);
-      if (mode === "create" || mode === "newpass") {
+      if (mode === "create" || mode === "newpass" || mode === "reset") {
+        if ((mode === "create" || mode === "reset") && code.trim().length < 6) throw new Error("Introduce el código de activación.");
         if (pw.length < 10) throw new Error("Mínimo 10 caracteres.");
         if (pw !== pw2) throw new Error("Las contraseñas no coinciden.");
       }
-      if (mode === "create") {
-        const r = await signUp(ADMIN_EMAIL, pw);
-        if (r === "confirm") setMsg(`Te hemos enviado un email a ${ADMIN_EMAIL} para confirmar. Ábrelo y vuelve aquí.`);
-        else onIn(r);
+      if (mode === "create" || mode === "reset") {
+        const ok = await rpc<boolean>("jb_admin_setup", { p_code: code.trim().toUpperCase(), p_password: pw });
+        if (!ok) throw new Error("Código no válido o caducado.");
+        onIn(await signIn(ADMIN_EMAIL, pw));
       } else if (mode === "login") {
         onIn(await signIn(ADMIN_EMAIL, pw));
-      } else if (mode === "reset") {
-        await sendReset(ADMIN_EMAIL, `${window.location.origin}/admin`);
-        setMsg(`Enlace enviado a ${ADMIN_EMAIL}.`);
       } else if (mode === "newpass" && recovery) {
         await updatePassword(recovery.access_token, pw);
         onIn(recovery);
@@ -111,17 +110,20 @@ function Login({ onIn }: { onIn: (s: Session) => void }) {
           <p className="mt-6 text-sm" style={{ color: MUTED }}>Cargando…</p>
         ) : (
           <>
-            {mode !== "reset" && (
-              <input className={`${input} mt-5`} style={{ borderColor: LINE }} type="password" placeholder="Contraseña" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete={mode === "login" ? "current-password" : "new-password"} autoFocus />
+            {(mode === "create" || mode === "reset") && (
+              <input className={`${input} mt-5`} style={{ borderColor: LINE }} placeholder="Código de activación (JB-XXXX-XXXX)" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="one-time-code" autoFocus />
             )}
-            {(mode === "create" || mode === "newpass") && (
+            {(
+              <input className={`${input} ${mode === "login" || mode === "newpass" ? "mt-5" : "mt-3"}`} style={{ borderColor: LINE }} type="password" placeholder="Contraseña" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete={mode === "login" ? "current-password" : "new-password"} autoFocus={mode === "login" || mode === "newpass"} />
+            )}
+            {mode !== "login" && (
               <input className={`${input} mt-3`} style={{ borderColor: LINE }} type="password" placeholder="Repite la contraseña" value={pw2} onChange={(e) => setPw2(e.target.value)} autoComplete="new-password" />
             )}
             <button disabled={busy} className="mt-4 w-full rounded-xl py-3 font-bold text-white disabled:opacity-60" style={{ background: RED }}>
-              {busy ? "…" : mode === "create" ? "Crear y entrar" : mode === "reset" ? "Enviar enlace" : mode === "newpass" ? "Guardar y entrar" : "Entrar"}
+              {busy ? "…" : mode === "create" ? "Crear y entrar" : mode === "reset" ? "Cambiar y entrar" : mode === "newpass" ? "Guardar y entrar" : "Entrar"}
             </button>
             {mode === "login" && (
-              <button type="button" onClick={() => setMode("reset")} className="mt-3 w-full text-sm underline" style={{ color: MUTED }}>¿Olvidaste la contraseña?</button>
+              <button type="button" onClick={() => setMode("reset")} className="mt-3 w-full text-sm underline" style={{ color: MUTED }}>¿Olvidaste la contraseña? Usa un código de activación</button>
             )}
             {mode === "reset" && (
               <button type="button" onClick={() => setMode("login")} className="mt-3 w-full text-sm underline" style={{ color: MUTED }}>Volver</button>
