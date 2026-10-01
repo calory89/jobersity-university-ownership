@@ -9,7 +9,7 @@ const LINE = "#ECECEC";
 const SOFT = "#FFF4F4";
 
 type Lead = Record<string, any>;
-type Match = { id: number; score: number; reason: string; status: string; title: string; company: string; location: string; remote: boolean; url: string; source: string; posted_at: string; updated_at: string };
+type Match = { id: number; score: number; reason: string; status: string; title: string; company: string; location: string; remote: boolean; url: string; source: string; posted_at: string; updated_at: string; feedback?: string | null; job_lang?: string; ai?: boolean };
 type Stats = Record<string, any>;
 
 const STATUS: Record<string, { es: string; bg: string; fg: string }> = {
@@ -407,6 +407,7 @@ function Resumen({ stats, call, onDone }: { stats: Stats; call: Call; onDone: (m
       </div>
 
       <AiCard call={call} onDone={onDone} />
+      <EmailCard call={call} onDone={onDone} />
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="rounded-2xl border bg-white p-5" style={{ borderColor: LINE }}>
@@ -418,8 +419,9 @@ function Resumen({ stats, call, onDone }: { stats: Stats; call: Call; onDone: (m
         <div className="rounded-2xl border bg-white p-5 lg:col-span-2" style={{ borderColor: LINE }}>
           <h3 className="font-extrabold">Motor de búsqueda</h3>
           <p className="mt-2 text-sm leading-relaxed" style={{ color: MUTED }}>
-            Cada 6 h se descargan ofertas nuevas (Remotive para remoto mundial y Arbeitnow para Europa) y cada hora se cruzan con el puesto, el nivel, las ciudades y la preferencia de remoto de cada usuario. Al terminar el alta se buscan al momento.
+            Ofertas de las bolsas de empleo de cientos de empresas (Greenhouse, Lever y Ashby, se repasan solas cada pocos minutos) más Remotive, Jobicy, RemoteOK, Himalayas y Arbeitnow cada 6 h. Cada hora se cruzan con el puesto, el nivel, las ciudades, los idiomas y el país de cada usuario, y la IA las puntúa.
           </p>
+          <JobsStatus call={call} />
           <button
             disabled={busy}
             onClick={async () => {
@@ -504,6 +506,82 @@ function AiCard({ call, onDone }: { call: Call; onDone: (m: string) => void }) {
   );
 }
 
+function JobsStatus({ call }: { call: Call }) {
+  const [st, setSt] = useState<Record<string, any> | null>(null);
+  useEffect(() => {
+    call<Record<string, any>>("jb_admin_jobs_status").then(setSt).catch(() => null);
+  }, [call]);
+  if (!st) return null;
+  return (
+    <div className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+      {[["Ofertas activas", Number(st.total || 0).toLocaleString("es-ES")], ["En España", st.spain], ["Empresas conectadas", st.companies_ok], ["Empresas por revisar", st.companies_pending]].map(([k, v]) => (
+        <div key={String(k)} className="rounded-xl p-2.5" style={{ background: "#F9FAFB" }}>
+          <div className="text-[11px] font-bold uppercase" style={{ color: MUTED }}>{k}</div>
+          <div className="font-extrabold">{String(v ?? 0)}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function EmailCard({ call, onDone }: { call: Call; onDone: (m: string) => void }) {
+  const [st, setSt] = useState<Record<string, any> | null>(null);
+  const [key, setKey] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(() => call<Record<string, any>>("jb_admin_email_status").then(setSt).catch(() => null), [call]);
+  useEffect(() => {
+    load();
+  }, [load]);
+  return (
+    <div className="rounded-2xl border bg-white p-5" style={{ borderColor: LINE }}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="font-extrabold">✉️ Emails a usuarios (Resend)</h3>
+        {st && (
+          <span className="rounded-full px-2.5 py-1 text-xs font-bold" style={st.configured ? { background: "#DCFCE7", color: "#166534" } : { background: SOFT, color: RED }}>
+            {st.configured ? `Conectado · clave ••••${st.last4}` : "Sin clave"}
+          </span>
+        )}
+      </div>
+      <p className="mt-2 text-sm leading-relaxed" style={{ color: MUTED }}>
+        Se envían desde hello@jobersity.com: un email de bienvenida con el enlace al panel al terminar el alta, y como máximo uno al día con las ofertas nuevas que la IA puntúa 60 o más. Todos llevan enlace para darse de baja.
+      </p>
+      {st && (
+        <div className="mt-3 grid grid-cols-3 gap-2 text-sm">
+          {[["Enviados 24 h", st.sent_24h], ["Enviados total", st.sent_total], ["Bajas", st.opted_out]].map(([k, v]) => (
+            <div key={String(k)} className="rounded-xl p-2.5" style={{ background: "#F9FAFB" }}>
+              <div className="text-[11px] font-bold uppercase" style={{ color: MUTED }}>{k}</div>
+              <div className="font-extrabold">{String(v ?? 0)}</div>
+            </div>
+          ))}
+        </div>
+      )}
+      {st?.last_error && <p className="mt-2 text-xs" style={{ color: RED }}>Último error ({fmtDate(st.last_error_at)}): {String(st.last_error).slice(0, 180)}</p>}
+      <form
+        className="mt-4 flex flex-col gap-2 sm:flex-row"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (!key.trim()) return;
+          setBusy(true);
+          try {
+            await call("jb_admin_set_email_key", { p_key: key.trim() });
+            setKey("");
+            onDone("Clave de Resend guardada ✓");
+            load();
+          } catch (x) {
+            onDone((x as Error).message);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <input className="flex-1 rounded-xl border px-3 py-2.5" style={{ borderColor: LINE }} type="password" autoComplete="off" placeholder={st?.configured ? "Pega una clave nueva para cambiarla (re_…)" : "Pega aquí tu clave de Resend (re_…)"} value={key} onChange={(e) => setKey(e.target.value)} />
+        <button disabled={busy} className="rounded-xl px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60" style={{ background: RED }}>{busy ? "Guardando…" : "Guardar"}</button>
+      </form>
+      <p className="mt-2 text-xs" style={{ color: MUTED }}>Crea la clave en resend.com → API Keys, con permiso «Sending access» y dominio jobersity.com. Se guarda cifrada.</p>
+    </div>
+  );
+}
+
 function LeadDrawer({ lead, call, onClose, onChanged }: { lead: Lead; call: Call; onClose: () => void; onChanged: (m: string) => void }) {
   const [matches, setMatches] = useState<Match[] | null>(null);
   const [notes, setNotes] = useState(lead.admin_notes || "");
@@ -568,7 +646,10 @@ function LeadDrawer({ lead, call, onClose, onChanged }: { lead: Lead; call: Call
           {row("Nivel", lead.seniority)}
           {row("Dónde", lead.work_mode === "remote" ? "Remoto" : [lead.work_mode === "both" ? "Remoto o" : "", lead.cities].filter(Boolean).join(" "))}
           {row("WhatsApp", lead.whatsapp)}
-          {row("País / idioma", [lead.country, lead.lang].filter(Boolean).join(" · "))}
+          {row("País / idioma web", [lead.country, lead.lang].filter(Boolean).join(" · "))}
+          {row("Idiomas de trabajo", (lead.eff_langs || []).join(", ").toUpperCase())}
+          {row("Le interesan / descarta", lead.likes || lead.dislikes ? `♥ ${lead.likes || 0} · ✕ ${lead.dislikes || 0}` : null)}
+          {row("Emails", lead.email_opt_out ? "Se ha dado de baja" : `${lead.emails_sent || 0} enviados`)}
           {row("CV", lead.cv_filename)}
           {row("Último paso", STEP_ES[lead.last_step] || lead.last_step)}
           {row("Clic en Pro", lead.pro_clicked_at ? fmtDate(lead.pro_clicked_at) : null)}
@@ -641,9 +722,9 @@ function LeadDrawer({ lead, call, onClose, onChanged }: { lead: Lead; call: Call
               <div key={m.id} className="rounded-xl border p-3" style={{ borderColor: LINE }}>
                 <div className="flex items-start justify-between gap-3">
                   <a href={m.url} target="_blank" rel="noopener noreferrer" className="font-semibold hover:underline">{m.title}</a>
-                  <span className="text-xs font-bold" style={{ color: RED }}>{m.score}</span>
+                  <span className="whitespace-nowrap text-xs font-bold" style={{ color: RED }}>{m.feedback === "like" ? "♥ " : m.feedback === "dislike" ? "✕ " : ""}{m.score}{m.ai ? " · IA" : ""}</span>
                 </div>
-                <div className="mt-0.5 text-xs" style={{ color: MUTED }}>{[m.company, m.location, m.remote ? "Remoto" : "", m.source].filter(Boolean).join(" · ")}</div>
+                <div className="mt-0.5 text-xs" style={{ color: MUTED }}>{[m.company, m.location, m.remote ? "Remoto" : "", m.job_lang ? m.job_lang.toUpperCase() : "", m.source].filter(Boolean).join(" · ")}</div>
                 {m.reason && <div className="mt-1 text-xs font-medium">{m.reason}</div>}
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {Object.entries(STATUS).map(([k, s]) => (
