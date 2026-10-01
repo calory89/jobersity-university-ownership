@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { rpc, WISE_PRO_URL } from "@/lib/auth";
 import { detectCountry, detectLang, Lang } from "@/lib/i18n";
 import CitySearch, { LANGS } from "@/components/CitySearch";
+import { queueCvForAi, uploadCv } from "@/lib/jb";
 
 const RED = "#E8192C";
 const INK = "#111827";
@@ -41,6 +42,9 @@ const TX = {
     like: "Me interesa", dislike: "No me interesa", liked: "Te interesa", undo: "Deshacer",
     days: (n: number) => (n <= 0 ? "hoy" : n === 1 ? "hace 1 día" : `hace ${n} días`),
     saved_ok: "Búsqueda actualizada. La IA está revisando las nuevas ofertas.",
+    unsub: "Listo: ya no te enviaremos más emails. Tu panel sigue funcionando.",
+    up_t: "Haz que la IA lea tu CV", up_s: "Sube tu CV (PDF o Word) o el PDF de tu perfil de LinkedIn (en LinkedIn: Más → Guardar en PDF). La IA lo lee en un minuto y afina las ofertas.",
+    up_btn: "Subir CV o PDF de LinkedIn", up_ok: "¡Recibido! La IA lo está leyendo.", up_err: "No hemos podido leer ese archivo. Prueba con un PDF.",
   },
   en: {
     title: "Your dashboard", hello: "Your agent is working", sub: "See, in real time, the jobs your agent matched and where we've applied for you.",
@@ -60,6 +64,9 @@ const TX = {
     like: "Interested", dislike: "Not for me", liked: "You're interested", undo: "Undo",
     days: (n: number) => (n <= 0 ? "today" : n === 1 ? "1 day ago" : `${n} days ago`),
     saved_ok: "Search updated. Our AI is reviewing the new jobs.",
+    unsub: "Done: we won't email you any more. Your dashboard keeps working.",
+    up_t: "Let our AI read your CV", up_s: "Upload your CV (PDF or Word) or your LinkedIn profile PDF (on LinkedIn: More → Save to PDF). Our AI reads it in a minute and sharpens your matches.",
+    up_btn: "Upload CV or LinkedIn PDF", up_ok: "Got it! Our AI is reading it.", up_err: "We couldn't read that file. Try a PDF.",
   },
 };
 
@@ -89,6 +96,11 @@ export default function Panel() {
     if (!id) return setData(null);
     rpc<P>("jb_panel", { p_id: id }).then(setData).catch(() => setData((d) => (d === undefined ? null : d)));
   }, [id]);
+
+  useEffect(() => {
+    if (!id || !/[?&]unsub=1/.test(window.location.search)) return;
+    rpc("jb_panel_unsub", { p_id: id }).then(() => setNote(t.unsub)).catch(() => null);
+  }, [id, t.unsub]);
 
   useEffect(() => {
     document.title = `${t.title} · Jobersity`;
@@ -213,6 +225,8 @@ export default function Panel() {
           </div>
         )}
 
+        {!lead.ai && !lead.ai_pending && id && <UploadCv id={id} lang={lang} onDone={load} />}
+
         {!lead.paid ? (
           <div className="mt-4 flex flex-col items-start justify-between gap-3 rounded-2xl p-5 text-white md:flex-row md:items-center" style={{ background: RED }}>
             <div>
@@ -296,6 +310,34 @@ export default function Panel() {
 
         <p className="mt-8 text-center text-xs" style={{ color: MUTED }}>{t.save}</p>
       </main>
+    </div>
+  );
+}
+
+function UploadCv({ id, lang, onDone }: { id: string; lang: Lang; onDone: () => void }) {
+  const t = TX[lang];
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function onFile(f?: File | null) {
+    if (!f) return;
+    setBusy(true);
+    setMsg("");
+    const path = await uploadCv(f, id);
+    await rpc("jb_save_lead", { p_id: id, p: { cv_filename: f.name, ...(path ? { cv_path: path } : {}) } }).catch(() => null);
+    const ok = await queueCvForAi(f, id);
+    setBusy(false);
+    setMsg(ok ? t.up_ok : t.up_err);
+    if (ok) onDone();
+  }
+  return (
+    <div className="mt-4 rounded-2xl border-2 border-dashed bg-white p-5" style={{ borderColor: RED }}>
+      <p className="font-extrabold">🤖 {t.up_t}</p>
+      <p className="mt-1 text-sm" style={{ color: MUTED }}>{t.up_s}</p>
+      <label className="mt-3 inline-flex cursor-pointer rounded-xl px-4 py-2.5 text-sm font-bold text-white" style={{ background: busy ? MUTED : RED }}>
+        {busy ? "…" : t.up_btn}
+        <input type="file" accept=".pdf,.docx,.txt" className="hidden" disabled={busy} onChange={(e) => onFile(e.target.files?.[0])} />
+      </label>
+      {msg && <p className="mt-2 text-sm font-semibold">{msg}</p>}
     </div>
   );
 }
