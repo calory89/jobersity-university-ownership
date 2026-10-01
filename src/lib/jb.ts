@@ -58,9 +58,9 @@ export async function saveLead(p: Record<string, unknown>): Promise<boolean> {
   }
 }
 
-export async function uploadCv(file: File): Promise<string | null> {
+export async function uploadCv(file: File, id: string = leadId()): Promise<string | null> {
   const safe = file.name.toLowerCase().replace(/[^a-z0-9.\-_]+/g, "-").slice(-80);
-  const path = `${leadId()}/${Date.now()}-${safe}`;
+  const path = `${id}/${Date.now()}-${safe}`;
   try {
     const r = await fetch(`${SB_URL}/storage/v1/object/cvs/${path}`, {
       method: "POST",
@@ -101,12 +101,55 @@ export async function saveLeadSafe(p: Record<string, unknown>): Promise<void> {
     /* nada */
   }
 }
-// Envía el CV a la IA para que lo lea (solo PDF o texto, hasta 4,5 MB)
-export async function queueCvForAi(file: File): Promise<boolean> {
-  const media = /\.pdf$/i.test(file.name) || file.type === "application/pdf" ? "application/pdf" : /\.txt$/i.test(file.name) ? "text/plain" : "";
+// Saca el texto de un .docx (es un zip) sin librerías: busca word/document.xml y lo descomprime.
+async function docxText(file: File): Promise<string> {
+  const buf = new Uint8Array(await file.arrayBuffer());
+  const dv = new DataView(buf.buffer);
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 66000); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) return "";
+  let p = dv.getUint32(eocd + 16, true);
+  const n = dv.getUint16(eocd + 10, true);
+  for (let k = 0; k < n && dv.getUint32(p, true) === 0x02014b50; k++) {
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    const nlen = dv.getUint16(p + 28, true), elen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(buf.subarray(p + 46, p + 46 + nlen));
+    if (name === "word/document.xml") {
+      const start = off + 30 + dv.getUint16(off + 26, true) + dv.getUint16(off + 28, true);
+      const data = buf.subarray(start, start + csize);
+      let xml = "";
+      if (method === 0) xml = new TextDecoder().decode(data);
+      else {
+        const ds = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw" as CompressionFormat));
+        xml = await new Response(ds).text();
+      }
+      return xml
+        .replace(/<\/w:p>/g, "\n").replace(/<w:tab\/>/g, " ").replace(/<[^>]+>/g, "")
+        .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+        .replace(/\n{3,}/g, "\n\n").trim();
+    }
+    p += 46 + nlen + elen + clen;
+  }
+  return "";
+}
+
+// Envía el CV a la IA para que lo lea (PDF, Word .docx o texto, hasta 4,5 MB)
+export async function queueCvForAi(file: File, id: string = leadId()): Promise<boolean> {
+  let media = /\.pdf$/i.test(file.name) || file.type === "application/pdf" ? "application/pdf" : /\.txt$/i.test(file.name) ? "text/plain" : "";
+  let b64pre = "";
+  if (!media && /\.docx$/i.test(file.name)) {
+    try {
+      const txt = (await docxText(file)).slice(0, 60000);
+      if (txt.length < 40) return false;
+      b64pre = btoa(unescape(encodeURIComponent(txt)));
+      media = "text/plain";
+    } catch {
+      return false;
+    }
+  }
   if (!media || file.size > 4_500_000) return false;
   try {
-    const b64: string = await new Promise((res, rej) => {
+    const b64: string = b64pre || await new Promise((res, rej) => {
       const r = new FileReader();
       r.onload = () => res(String(r.result).split(",")[1] || "");
       r.onerror = () => rej(r.error);
@@ -115,7 +158,7 @@ export async function queueCvForAi(file: File): Promise<boolean> {
     const resp = await fetch(`${SB_URL}/rest/v1/rpc/jb_queue_cv`, {
       method: "POST",
       headers: { ...H, "Content-Type": "application/json" },
-      body: JSON.stringify({ p_id: leadId(), p_b64: b64, p_media: media }),
+      body: JSON.stringify({ p_id: id, p_b64: b64, p_media: media }),
     });
     return resp.ok;
   } catch {
