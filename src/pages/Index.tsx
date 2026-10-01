@@ -1,139 +1,157 @@
-import { useEffect, useRef, useState } from "react";
-import { saveLead, uploadCv, utm, leadCount } from "@/lib/jb";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { saveLeadSafe, uploadCv, utm, leadCount, flushPending } from "@/lib/jb";
+import { T, Lang, detectCountry, detectLang, emailSuggestion, DIAL, CITIES } from "@/lib/i18n";
 
-type Step = "start" | "scan" | "email" | "whatsapp" | "where" | "done";
+type Step = "start" | "scan" | "email" | "whatsapp" | "where" | "role" | "done";
 type Plan = "free" | "pro";
+type Mode = "remote" | "cities" | "both" | "";
 
-const INK = "#0A0F1F";
-const NIGHT = "#111836";
-const MOON = "#F4EBD0";
-const LIME = "#C8F560";
-const MUTED = "#9AA3C7";
+const RED = "#E8192C";
+const RED_DARK = "#C4111F";
+const INK = "#111827";
+const MUTED = "#6B7280";
+const LINE = "#ECECEC";
+const SOFT = "#FFF4F4";
 
-const SCAN_LINES = [
-  "Leyendo tu perfil",
-  "Detectando tu puesto ideal y tus habilidades",
-  "Buscando ofertas que encajan contigo",
-  "Preparando tus primeras aplicaciones",
-];
+const FLOW_KEY = "jb_flow_v2";
+const NUMBERED: Step[] = ["email", "whatsapp", "where", "role"];
 
-function Stars() {
-  const [stars] = useState(() =>
-    Array.from({ length: 70 }, () => ({
-      x: Math.random() * 100,
-      y: Math.random() * 100,
-      s: Math.random() * 1.8 + 0.4,
-      d: Math.random() * 4,
-    })),
-  );
+function Logo({ onClick }: { onClick?: () => void }) {
   return (
-    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-      {stars.map((st, i) => (
-        <span
-          key={i}
-          className="absolute rounded-full jb-twinkle"
-          style={{
-            left: `${st.x}%`,
-            top: `${st.y}%`,
-            width: st.s,
-            height: st.s,
-            background: MOON,
-            animationDelay: `${st.d}s`,
-          }}
-        />
-      ))}
-    </div>
-  );
-}
-
-function Logo() {
-  return (
-    <a href="/" className="flex items-center gap-2 font-semibold tracking-tight" style={{ color: MOON }}>
-      <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden>
-        <circle cx="16" cy="16" r="13" fill={MOON} />
-        <circle cx="21" cy="12" r="11" fill={INK} />
-        <circle cx="12" cy="20" r="2.4" fill={LIME} />
+    <a href="/" onClick={onClick} className="flex items-center gap-2 text-[19px] font-extrabold tracking-tight" style={{ color: INK }} aria-label="Jobersity">
+      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden>
+        <rect width="32" height="32" rx="9" fill={RED} />
+        <path d="M21.5 9.5a8 8 0 1 0 1.6 11.3A6.4 6.4 0 0 1 21.5 9.5z" fill="#fff" />
       </svg>
-      <span className="text-lg">jobersity</span>
+      jobersity
     </a>
   );
 }
 
-const btnLime =
-  "inline-flex items-center justify-center rounded-full px-6 py-3.5 font-semibold transition hover:brightness-110 active:scale-[.98] disabled:opacity-50";
+function loadFlow(): Record<string, unknown> {
+  try {
+    return JSON.parse(localStorage.getItem(FLOW_KEY) || "{}");
+  } catch {
+    return {};
+  }
+}
 
-export default function Index() {
-  const [step, setStep] = useState<Step>("start");
-  const [plan, setPlan] = useState<Plan>("free");
+export default function Index({ forced }: { forced?: Lang }) {
+  const country = useMemo(() => detectCountry(), []);
+  const [lang, setLang] = useState<Lang>(() => forced ?? detectLang(country));
+  const t = T[lang];
+  const saved = useMemo(loadFlow, []);
+
+  const [step, setStep] = useState<Step>((saved.step as Step) && saved.step !== "scan" ? (saved.step as Step) : "start");
+  const [plan, setPlan] = useState<Plan>((saved.plan as Plan) || "free");
   const [linkedin, setLinkedin] = useState("");
-  const [fileName, setFileName] = useState("");
+  const [fileName, setFileName] = useState((saved.fileName as string) || "");
   const [err, setErr] = useState("");
   const [scanI, setScanI] = useState(0);
-  const [email, setEmail] = useState("");
-  const [wa, setWa] = useState("+34 ");
-  const [mode, setMode] = useState<"remote" | "cities" | "both" | "">("");
-  const [cities, setCities] = useState("");
-  const [role, setRole] = useState("");
+  const [email, setEmail] = useState((saved.email as string) || "");
+  const [wa, setWa] = useState((saved.wa as string) || `${DIAL[country] || "+34"} `);
+  const [waGiven, setWaGiven] = useState(Boolean(saved.waGiven));
+  const [mode, setMode] = useState<Mode>((saved.mode as Mode) || "");
+  const [cities, setCities] = useState((saved.cities as string) || "");
+  const [role, setRole] = useState((saved.role as string) || "");
+  const [seniority, setSeniority] = useState((saved.seniority as string) || "");
   const [busy, setBusy] = useState(false);
+  const [drag, setDrag] = useState(false);
   const [count, setCount] = useState<number | null>(null);
+  const [proAsked, setProAsked] = useState(Boolean(saved.proAsked));
+  const [copied, setCopied] = useState(false);
+  const [flowVisible, setFlowVisible] = useState(true);
   const fileRef = useRef<HTMLInputElement>(null);
   const flowRef = useRef<HTMLDivElement>(null);
+  const firstRender = useRef(true);
+
+  // idioma: título, descripción y <html lang>
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.title = lang === "es" ? "Jobersity · Entrevistas de trabajo mientras duermes" : "Jobersity · Land job interviews while you sleep";
+    const d = document.querySelector('meta[name="description"]');
+    if (d) d.setAttribute("content", t.sub);
+    try {
+      localStorage.setItem("jb_lang", lang);
+    } catch {
+      /* nada */
+    }
+  }, [lang, t.sub]);
 
   useEffect(() => {
-    document.title = "Jobersity · Entrevistas de trabajo mientras duermes";
     leadCount().then(setCount);
+    flushPending();
   }, []);
 
-  // animación de escaneo y salto al email
+  // guardar progreso para retomar
+  useEffect(() => {
+    try {
+      localStorage.setItem(FLOW_KEY, JSON.stringify({ step, plan, fileName, email, wa, waGiven, mode, cities, role, seniority, proAsked }));
+    } catch {
+      /* nada */
+    }
+  }, [step, plan, fileName, email, wa, waGiven, mode, cities, role, seniority, proAsked]);
+
+  // animación de escaneo
   useEffect(() => {
     if (step !== "scan") return;
     setScanI(0);
-    const t = setInterval(() => setScanI((i) => i + 1), 900);
-    const end = setTimeout(() => setStep("email"), 900 * SCAN_LINES.length + 300);
+    const iv = setInterval(() => setScanI((i) => i + 1), 850);
+    const end = setTimeout(() => setStep("email"), 850 * 4 + 250);
     return () => {
-      clearInterval(t);
+      clearInterval(iv);
       clearTimeout(end);
     };
   }, [step]);
 
   useEffect(() => {
-    if (step !== "start") flowRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    setErr("");
+    flowRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [step]);
 
-  const base = () => ({
-    plan,
-    lang: navigator.language?.slice(0, 5),
-    utm: utm(),
-    referrer: document.referrer || undefined,
-  });
+  // CTA fijo en móvil cuando el formulario no se ve
+  useEffect(() => {
+    const el = flowRef.current;
+    if (!el || !("IntersectionObserver" in window)) return;
+    const io = new IntersectionObserver(([e]) => setFlowVisible(e.isIntersecting), { threshold: 0.15 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  const meta = () => ({ plan, lang, country, utm: utm(), referrer: document.referrer || undefined });
 
   async function onFile(f?: File | null) {
     setErr("");
     if (!f) return;
-    if (!/\.(pdf|docx?|odt|rtf|txt)$/i.test(f.name)) return setErr("Sube tu CV en PDF o Word.");
-    if (f.size > 10 * 1024 * 1024) return setErr("Máximo 10 MB.");
+    if (!/\.(pdf|docx?|odt|rtf|txt|pages)$/i.test(f.name)) return setErr(t.err_file);
+    if (f.size > 10 * 1024 * 1024) return setErr(t.err_size);
     setFileName(f.name);
     setStep("scan");
     const path = await uploadCv(f);
-    saveLead({ ...base(), source: "cv", cv_filename: f.name, cv_path: path ?? undefined });
+    saveLeadSafe({ ...meta(), source: "cv", cv_filename: f.name, cv_path: path ?? undefined, last_step: "cv" });
   }
 
-  function onLinkedin(e: React.FormEvent) {
-    e.preventDefault();
+  function submitLinkedin(raw: string) {
     setErr("");
-    const v = linkedin.trim();
-    if (!/linkedin\.com\/in\/[^/\s]+/i.test(v)) return setErr("Pega la URL de tu perfil: linkedin.com/in/tu-nombre");
-    const url = v.startsWith("http") ? v : `https://${v}`;
+    const v = raw.trim();
+    if (!/linkedin\.com\/in\/[^/\s?#]+/i.test(v)) return setErr(t.err_li);
+    const url = v.startsWith("http") ? v : `https://${v.replace(/^\/+/, "")}`;
+    setLinkedin(url);
     setStep("scan");
-    saveLead({ ...base(), source: "linkedin", linkedin_url: url });
+    saveLeadSafe({ ...meta(), source: "linkedin", linkedin_url: url, last_step: "linkedin" });
   }
 
   async function onEmail(e: React.FormEvent) {
     e.preventDefault();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) return setErr("Revisa tu email.");
-    setErr("");
+    const v = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) return setErr(t.err_email);
     setBusy(true);
-    await saveLead({ email: email.trim() });
+    await saveLeadSafe({ email: v, consent: true, last_step: "email" });
     setBusy(false);
     setStep("whatsapp");
   }
@@ -141,331 +159,498 @@ export default function Index() {
   async function onWa(e: React.FormEvent) {
     e.preventDefault();
     const digits = wa.replace(/[^\d+]/g, "");
-    if (digits.replace(/\D/g, "").length < 8) return setErr("Escribe tu número con prefijo, ej. +34 600 000 000");
-    setErr("");
-    await saveLead({ whatsapp: digits });
+    if (digits.replace(/\D/g, "").length < 8) return setErr(t.err_wa);
+    setWaGiven(true);
+    saveLeadSafe({ whatsapp: digits, last_step: "whatsapp" });
     setStep("where");
   }
 
-  async function onWhere(e: React.FormEvent) {
+  function onWhere(e: React.FormEvent) {
     e.preventDefault();
-    if (!mode) return setErr("Elige una opción.");
-    if (mode !== "remote" && !cities.trim()) return setErr("Dinos en qué ciudades.");
-    setErr("");
+    if (!mode) return setErr(t.err_mode);
+    if (mode !== "remote" && !cities.trim()) return setErr(t.err_cities);
+    saveLeadSafe({ work_mode: mode, cities: cities.trim() || undefined, last_step: "where" });
+    setStep("role");
+  }
+
+  async function onRole(e: React.FormEvent) {
+    e.preventDefault();
     setBusy(true);
-    await saveLead({ work_mode: mode, cities: cities.trim() || undefined, target_role: role.trim() || undefined, plan });
+    await saveLeadSafe({ target_role: role.trim() || undefined, seniority: seniority || undefined, plan, last_step: "done" });
     setBusy(false);
     setStep("done");
   }
 
+  function goBack() {
+    const order: Step[] = ["start", "email", "whatsapp", "where", "role"];
+    const i = order.indexOf(step);
+    setStep(i > 0 ? order[i - 1] : "start");
+  }
+
   function startWith(p: Plan) {
     setPlan(p);
-    setStep("start");
+    if (step === "done" && p === "pro") {
+      setProAsked(true);
+      saveLeadSafe({ plan: "pro_interest" });
+    } else if (step === "done") {
+      setStep("start");
+    }
     document.getElementById("empezar")?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
-  const card = "rounded-3xl border p-6 md:p-8";
+  function toggleCity(c: string) {
+    const list = cities.split(",").map((x) => x.trim()).filter(Boolean);
+    const has = list.some((x) => x.toLowerCase() === c.toLowerCase());
+    setCities((has ? list.filter((x) => x.toLowerCase() !== c.toLowerCase()) : [...list, c]).join(", "));
+  }
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText("https://jobersity.com");
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      /* nada */
+    }
+  }
+
+  const suggestion = step === "email" ? emailSuggestion(email) : null;
+  const numIdx = NUMBERED.indexOf(step);
+  const cityChips = CITIES[country] || CITIES._;
+  const btn =
+    "inline-flex items-center justify-center rounded-xl px-6 py-3.5 text-[15px] font-bold text-white transition hover:brightness-95 active:scale-[.99] disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2";
   const input =
-    "w-full rounded-2xl border bg-transparent px-4 py-3.5 text-base outline-none transition focus:border-[#C8F560]";
+    "w-full rounded-xl border bg-white px-4 py-3.5 text-[16px] outline-none transition placeholder:text-gray-400 focus:border-[#E8192C] focus:ring-4 focus:ring-[#E8192C]/10";
+  const chip = (on: boolean) =>
+    `rounded-full border px-3.5 py-2 text-sm font-semibold transition ${on ? "text-white" : "bg-white hover:border-gray-400"}`;
+
+  const LangSwitch = (
+    <div className="flex overflow-hidden rounded-full border text-xs font-bold" style={{ borderColor: LINE }} role="group" aria-label="Language">
+      {(["es", "en"] as Lang[]).map((l) => (
+        <button
+          key={l}
+          onClick={() => setLang(l)}
+          aria-pressed={lang === l}
+          className="px-2.5 py-1.5 uppercase"
+          style={lang === l ? { background: INK, color: "#fff" } : { color: MUTED }}
+        >
+          {l}
+        </button>
+      ))}
+    </div>
+  );
 
   return (
-    <div className="min-h-screen" style={{ background: INK, color: MOON, fontFamily: "Inter, system-ui, sans-serif" }}>
+    <div className="min-h-screen bg-white" style={{ color: INK, fontFamily: "Inter, system-ui, -apple-system, sans-serif" }}>
       <style>{`
-        @keyframes jbTw{0%,100%{opacity:.25}50%{opacity:1}}
-        .jb-twinkle{animation:jbTw 3.5s ease-in-out infinite}
-        @keyframes jbPulse{0%{box-shadow:0 0 0 0 rgba(200,245,96,.45)}100%{box-shadow:0 0 0 22px rgba(200,245,96,0)}}
+        @keyframes jbPulse{0%{box-shadow:0 0 0 0 rgba(232,25,44,.35)}100%{box-shadow:0 0 0 16px rgba(232,25,44,0)}}
         .jb-pulse{animation:jbPulse 1.8s ease-out infinite}
-        .jb-serif{font-family:'Instrument Serif',Georgia,serif;font-weight:400;letter-spacing:-.01em}
-        .jb-line{border-color:rgba(244,235,208,.14)}
+        @keyframes jbIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+        .jb-in{animation:jbIn .35s ease-out both}
+        @media (prefers-reduced-motion: reduce){.jb-pulse,.jb-in{animation:none}}
       `}</style>
 
       {/* NAV */}
-      <header className="relative z-10 mx-auto flex max-w-6xl items-center justify-between px-4 py-5 md:px-6">
-        <Logo />
-        <nav className="flex items-center gap-5 text-sm" style={{ color: MUTED }}>
-          <a href="#como" className="hidden hover:text-white sm:inline">Cómo funciona</a>
-          <a href="#precios" className="hidden hover:text-white sm:inline">Precios</a>
-          <button onClick={() => startWith("free")} className="rounded-full px-4 py-2 font-semibold" style={{ background: LIME, color: INK }}>
-            Empezar gratis
-          </button>
-        </nav>
+      <header className="sticky top-0 z-30 border-b bg-white/90 backdrop-blur" style={{ borderColor: LINE }}>
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 md:px-6">
+          <Logo />
+          <nav className="flex items-center gap-4 text-sm font-medium" style={{ color: MUTED }}>
+            <a href="#como" className="hidden hover:text-black md:inline">{t.nav_how}</a>
+            <a href="#precios" className="hidden hover:text-black md:inline">{t.nav_pricing}</a>
+            <a href="#faq" className="hidden hover:text-black md:inline">{t.nav_faq}</a>
+            {LangSwitch}
+            <button onClick={() => startWith("free")} className="hidden rounded-xl px-4 py-2 font-bold text-white sm:inline-flex" style={{ background: RED }}>
+              {t.nav_cta}
+            </button>
+          </nav>
+        </div>
       </header>
 
-      {/* HERO + FLOW */}
-      <section className="relative overflow-hidden" style={{ background: `radial-gradient(1200px 600px at 70% -10%, ${NIGHT}, ${INK} 70%)` }}>
-        <Stars />
-        <div className="relative mx-auto grid max-w-6xl gap-10 px-4 pb-20 pt-10 md:grid-cols-[1.1fr_1fr] md:px-6 md:pb-28 md:pt-16">
+      {/* HERO */}
+      <section style={{ background: `linear-gradient(180deg, ${SOFT} 0%, #fff 70%)` }}>
+        <div className="mx-auto grid max-w-6xl items-start gap-8 px-4 pb-16 pt-8 md:grid-cols-[1.05fr_1fr] md:gap-12 md:px-6 md:pb-24 md:pt-16">
           <div>
-            <p className="mb-5 inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs jb-line" style={{ color: MUTED }}>
-              <span className="h-1.5 w-1.5 rounded-full" style={{ background: LIME }} /> Tu agente de empleo trabaja 24/7
+            <p className="mb-4 inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-xs font-semibold shadow-sm" style={{ color: RED }}>
+              <span className="h-1.5 w-1.5 rounded-full" style={{ background: RED }} /> {t.badge}
             </p>
-            <h1 className="jb-serif text-5xl leading-[1.02] md:text-7xl">
-              Consigue entrevistas de trabajo <em style={{ color: LIME }}>mientras duermes.</em>
+            <h1 className="text-[40px] font-extrabold leading-[1.05] tracking-tight md:text-[64px]">
+              {t.h1a} <span style={{ color: RED }}>{t.h1b}</span>
             </h1>
-            <p className="mt-6 max-w-lg text-lg" style={{ color: MUTED }}>
-              Sube tu CV o pega tu LinkedIn. En 1 segundo nuestro agente empieza a buscar ofertas que encajan contigo, aplica por ti y te avisa cuando una empresa quiere entrevistarte.
+            <p className="mt-5 max-w-lg text-[17px] leading-relaxed md:text-lg" style={{ color: MUTED }}>
+              {t.sub}
             </p>
-            <ul className="mt-8 hidden space-y-2 text-sm md:block" style={{ color: MUTED }}>
-              <li>✓ Sin rellenar formularios eternos</li>
-              <li>✓ Remoto o en las ciudades que tú elijas</li>
-              <li>✓ Plan Pro: 1 entrevista al mes garantizada o te devolvemos el dinero</li>
+            <ul className="mt-6 hidden space-y-2.5 md:block">
+              {t.bullets.map((b) => (
+                <li key={b} className="flex items-start gap-2.5 text-[15px] font-medium">
+                  <span className="mt-0.5 flex h-5 w-5 flex-none items-center justify-center rounded-full text-[11px] font-bold text-white" style={{ background: RED }}>✓</span>
+                  {b}
+                </li>
+              ))}
             </ul>
             {count !== null && count >= 25 && (
-              <p className="mt-6 text-sm" style={{ color: MUTED }}>
-                <b style={{ color: MOON }}>{count.toLocaleString("es-ES")}</b> personas ya tienen su agente buscando.
-              </p>
+              <p className="mt-6 text-sm font-medium" style={{ color: MUTED }}>{t.social(count.toLocaleString(lang === "es" ? "es-ES" : "en-GB"))}</p>
             )}
           </div>
 
-          <div id="empezar" ref={flowRef} className={`${card} jb-line relative backdrop-blur`} style={{ background: "rgba(17,24,54,.72)" }}>
+          {/* FLOW */}
+          <div
+            id="empezar"
+            ref={flowRef}
+            className="relative scroll-mt-24 rounded-3xl border bg-white p-5 shadow-[0_20px_60px_-20px_rgba(17,24,39,.25)] md:p-7"
+            style={{ borderColor: LINE }}
+          >
             {plan === "pro" && step !== "done" && (
-              <span className="absolute -top-3 right-6 rounded-full px-3 py-1 text-xs font-bold" style={{ background: LIME, color: INK }}>
-                PRO · 65 €/mes
+              <span className="absolute -top-3 right-5 rounded-full px-3 py-1 text-xs font-extrabold text-white" style={{ background: INK }}>
+                PRO · 65 €
               </span>
             )}
 
-            {step === "start" && (
-              <div>
-                <h2 className="text-2xl font-semibold">Empieza en 1 segundo</h2>
-                <p className="mt-1 text-sm" style={{ color: MUTED }}>Sin registro. Sin tarjeta.</p>
-                <button
-                  onClick={() => fileRef.current?.click()}
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    onFile(e.dataTransfer.files?.[0]);
-                  }}
-                  className="jb-pulse mt-6 flex w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed px-4 py-10 text-center transition hover:bg-white/5"
-                  style={{ borderColor: LIME }}
-                >
-                  <span className="text-3xl">📄</span>
-                  <span className="mt-2 text-lg font-semibold">Sube tu CV</span>
-                  <span className="text-sm" style={{ color: MUTED }}>PDF o Word · arrastra o toca aquí</span>
-                </button>
-                <input ref={fileRef} type="file" accept=".pdf,.doc,.docx,.odt,.rtf,.txt" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
-                <div className="my-5 flex items-center gap-3 text-xs" style={{ color: MUTED }}>
-                  <span className="h-px flex-1" style={{ background: "rgba(244,235,208,.14)" }} /> o <span className="h-px flex-1" style={{ background: "rgba(244,235,208,.14)" }} />
+            {numIdx >= 0 && (
+              <div className="mb-5">
+                <div className="mb-2 flex items-center justify-between text-xs font-semibold" style={{ color: MUTED }}>
+                  <button onClick={goBack} className="hover:text-black">← {t.back}</button>
+                  <span>{t.step(numIdx + 1, NUMBERED.length)}</span>
                 </div>
-                <form onSubmit={onLinkedin} className="flex flex-col gap-3 sm:flex-row">
-                  <input
-                    className={`${input} jb-line`}
-                    placeholder="linkedin.com/in/tu-nombre"
-                    value={linkedin}
-                    onChange={(e) => setLinkedin(e.target.value)}
-                    inputMode="url"
-                    autoComplete="url"
-                  />
-                  <button className={btnLime} style={{ background: LIME, color: INK }}>Buscar</button>
-                </form>
+                <div className="h-1.5 overflow-hidden rounded-full" style={{ background: LINE }}>
+                  <div className="h-full rounded-full transition-all duration-500" style={{ width: `${((numIdx + 1) / NUMBERED.length) * 100}%`, background: RED }} />
+                </div>
               </div>
             )}
 
-            {step === "scan" && (
-              <div className="py-4">
-                <div className="flex items-center gap-3">
-                  <span className="jb-pulse h-3 w-3 rounded-full" style={{ background: LIME }} />
-                  <h2 className="text-2xl font-semibold">Estamos encontrando tus entrevistas…</h2>
-                </div>
-                {fileName && <p className="mt-2 truncate text-sm" style={{ color: MUTED }}>{fileName}</p>}
-                <ul className="mt-6 space-y-3">
-                  {SCAN_LINES.map((l, i) => (
-                    <li key={l} className="flex items-center gap-3 transition" style={{ opacity: i <= scanI ? 1 : 0.25 }}>
-                      <span style={{ color: i < scanI ? LIME : MUTED }}>{i < scanI ? "✓" : "•"}</span> {l}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {step === "email" && (
-              <form onSubmit={onEmail}>
-                <p className="text-sm font-semibold" style={{ color: LIME }}>Tu agente ya está buscando ✓</p>
-                <h2 className="mt-2 text-2xl font-semibold">¿A qué email te avisamos cuando una empresa quiera entrevistarte?</h2>
-                <input
-                  className={`${input} jb-line mt-5`}
-                  type="email"
-                  placeholder="tu@email.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  autoComplete="email"
-                  autoFocus
-                />
-                <button disabled={busy} className={`${btnLime} mt-4 w-full`} style={{ background: LIME, color: INK }}>
-                  Avísame
-                </button>
-              </form>
-            )}
-
-            {step === "whatsapp" && (
-              <form onSubmit={onWa}>
-                <h2 className="text-2xl font-semibold">¿Y si el email te llega a spam?</h2>
-                <p className="mt-2" style={{ color: MUTED }}>
-                  Déjanos tu WhatsApp y te escribimos en cuanto haya una entrevista para ti. Nada de spam, solo entrevistas.
-                </p>
-                <input
-                  className={`${input} jb-line mt-5`}
-                  type="tel"
-                  value={wa}
-                  onChange={(e) => setWa(e.target.value)}
-                  autoComplete="tel"
-                  autoFocus
-                />
-                <button className={`${btnLime} mt-4 w-full`} style={{ background: LIME, color: INK }}>Sí, avisadme por WhatsApp</button>
-                <button type="button" onClick={() => { setErr(""); setStep("where"); }} className="mt-3 w-full text-sm underline" style={{ color: MUTED }}>
-                  Mejor solo por email
-                </button>
-              </form>
-            )}
-
-            {step === "where" && (
-              <form onSubmit={onWhere}>
-                <h2 className="text-2xl font-semibold">¿Dónde quieres trabajar?</h2>
-                <div className="mt-5 grid grid-cols-3 gap-2">
-                  {([
-                    ["remote", "🌍 Remoto"],
-                    ["cities", "📍 Ciudades"],
-                    ["both", "Ambos"],
-                  ] as const).map(([k, l]) => (
-                    <button
-                      type="button"
-                      key={k}
-                      onClick={() => setMode(k)}
-                      className="rounded-2xl border px-2 py-3 text-sm font-semibold transition jb-line"
-                      style={mode === k ? { background: LIME, color: INK, borderColor: LIME } : {}}
-                    >
-                      {l}
-                    </button>
-                  ))}
-                </div>
-                {mode && mode !== "remote" && (
-                  <input className={`${input} jb-line mt-3`} placeholder="Madrid, Sevilla, Málaga…" value={cities} onChange={(e) => setCities(e.target.value)} />
-                )}
-                <input className={`${input} jb-line mt-3`} placeholder="Puesto que buscas (opcional)" value={role} onChange={(e) => setRole(e.target.value)} />
-                <button disabled={busy} className={`${btnLime} mt-4 w-full`} style={{ background: LIME, color: INK }}>
-                  Activar mi agente
-                </button>
-              </form>
-            )}
-
-            {step === "done" && (
-              <div className="py-2 text-center">
-                <div className="text-5xl">🌙</div>
-                <h2 className="mt-3 text-2xl font-semibold">Listo. Ya puedes irte a dormir.</h2>
-                <p className="mt-2" style={{ color: MUTED }}>
-                  Tu agente está buscando y aplicando por ti. Te avisaremos{wa.replace(/\D/g, "").length >= 8 ? " por email y WhatsApp" : " por email"} en cuanto una empresa quiera entrevistarte.
-                </p>
-                {plan === "free" ? (
-                  <div className="mt-6 rounded-2xl border p-5 text-left jb-line">
-                    <p className="font-semibold">¿Lo quieres asegurado?</p>
-                    <p className="mt-1 text-sm" style={{ color: MUTED }}>
-                      Con Pro aplicamos sin límite y escribimos directamente al recruiter. Si en un mes no tienes al menos 1 entrevista, te devolvemos el dinero.
-                    </p>
-                    <button
-                      onClick={() => { setPlan("pro"); saveLead({ plan: "pro_interest" }); }}
-                      className={`${btnLime} mt-4 w-full`}
-                      style={{ background: LIME, color: INK }}
-                    >
-                      Quiero Pro · 65 €/mes
-                    </button>
+            <div aria-live="polite">
+              {step === "start" && (
+                <div className="jb-in">
+                  <h2 className="text-2xl font-extrabold">{t.start_title}</h2>
+                  <p className="mt-1 text-sm" style={{ color: MUTED }}>{t.start_sub}</p>
+                  <button
+                    type="button"
+                    onClick={() => fileRef.current?.click()}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setDrag(true);
+                    }}
+                    onDragLeave={() => setDrag(false)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setDrag(false);
+                      onFile(e.dataTransfer.files?.[0]);
+                    }}
+                    className="jb-pulse mt-5 flex w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed px-4 py-9 text-center transition"
+                    style={{ borderColor: RED, background: drag ? SOFT : "#fff" }}
+                  >
+                    <span className="flex h-12 w-12 items-center justify-center rounded-full text-white" style={{ background: RED }} aria-hidden>
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 16V4M6 10l6-6 6 6M4 20h16" /></svg>
+                    </span>
+                    <span className="mt-3 text-lg font-extrabold">{drag ? t.drop_here : t.upload}</span>
+                    <span className="text-sm" style={{ color: MUTED }}>{t.upload_hint}</span>
+                  </button>
+                  <input ref={fileRef} type="file" accept=".pdf,.doc,.docx,.odt,.rtf,.txt,.pages" className="hidden" aria-label={t.upload} onChange={(e) => onFile(e.target.files?.[0])} />
+                  <div className="my-4 flex items-center gap-3 text-xs font-semibold uppercase" style={{ color: MUTED }}>
+                    <span className="h-px flex-1" style={{ background: LINE }} /> {t.or} <span className="h-px flex-1" style={{ background: LINE }} />
                   </div>
-                ) : (
-                  <p className="mt-6 rounded-2xl border p-4 text-sm jb-line" style={{ color: MUTED }}>
-                    Has elegido <b style={{ color: MOON }}>Pro</b>. Te escribimos en las próximas horas para activarlo.
-                  </p>
-                )}
-              </div>
-            )}
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      submitLinkedin(linkedin);
+                    }}
+                    className="flex flex-col gap-2.5 sm:flex-row"
+                  >
+                    <label className="sr-only" htmlFor="li">LinkedIn</label>
+                    <div className="relative flex-1">
+                      <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 rounded bg-[#0A66C2] px-1 text-[11px] font-black text-white">in</span>
+                      <input
+                        id="li"
+                        className={`${input} pl-11`}
+                        style={{ borderColor: LINE }}
+                        placeholder={t.li_ph}
+                        value={linkedin}
+                        onChange={(e) => setLinkedin(e.target.value)}
+                        onPaste={(e) => {
+                          const v = e.clipboardData.getData("text");
+                          if (/linkedin\.com\/in\//i.test(v)) {
+                            e.preventDefault();
+                            setLinkedin(v);
+                            submitLinkedin(v);
+                          }
+                        }}
+                        inputMode="url"
+                        autoComplete="url"
+                      />
+                    </div>
+                    <button className={btn} style={{ background: INK }}>{t.li_btn}</button>
+                  </form>
+                </div>
+              )}
 
-            {err && <p className="mt-3 text-sm" style={{ color: "#FF8A80" }}>{err}</p>}
+              {step === "scan" && (
+                <div className="jb-in py-3">
+                  <div className="flex items-center gap-3">
+                    <span className="jb-pulse h-3 w-3 flex-none rounded-full" style={{ background: RED }} />
+                    <h2 className="text-2xl font-extrabold">{t.scanning}</h2>
+                  </div>
+                  {(fileName || linkedin) && <p className="mt-2 truncate text-sm" style={{ color: MUTED }}>{fileName || linkedin}</p>}
+                  <ul className="mt-6 space-y-3.5">
+                    {t.scan.map((l, i) => (
+                      <li key={l} className="flex items-center gap-3 font-medium transition-opacity" style={{ opacity: i <= scanI ? 1 : 0.3 }}>
+                        <span className="flex h-6 w-6 flex-none items-center justify-center rounded-full text-xs font-bold" style={i < scanI ? { background: RED, color: "#fff" } : { background: LINE, color: MUTED }}>
+                          {i < scanI ? "✓" : i + 1}
+                        </span>
+                        {l}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {step === "email" && (
+                <form onSubmit={onEmail} className="jb-in">
+                  <p className="text-sm font-bold" style={{ color: RED }}>{t.agent_on}</p>
+                  <h2 className="mt-1.5 text-[22px] font-extrabold leading-snug">{t.email_q}</h2>
+                  <label className="sr-only" htmlFor="em">Email</label>
+                  <input id="em" className={`${input} mt-4`} style={{ borderColor: LINE }} type="email" placeholder={t.email_ph} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" autoFocus />
+                  {suggestion && (
+                    <button type="button" onClick={() => setEmail(suggestion)} className="mt-2 text-sm font-semibold underline" style={{ color: RED }}>
+                      {t.did_you_mean} {suggestion}?
+                    </button>
+                  )}
+                  <button disabled={busy} className={`${btn} mt-3 w-full`} style={{ background: RED }}>{t.email_btn}</button>
+                  <p className="mt-3 text-center text-xs" style={{ color: MUTED }}>
+                    {t.consent} <Link to="/privacy" className="underline">{t.privacy}</Link> {t.and} <Link to="/terms" className="underline">{t.terms}</Link>.
+                  </p>
+                </form>
+              )}
+
+              {step === "whatsapp" && (
+                <form onSubmit={onWa} className="jb-in">
+                  <h2 className="text-[22px] font-extrabold leading-snug">{t.wa_q}</h2>
+                  <p className="mt-2" style={{ color: MUTED }}>{t.wa_sub}</p>
+                  <div className="relative mt-4">
+                    <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden>
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="#25D366"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7-2.8-1.1-4.6-4-4.8-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2.1 1-2.4c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .5l-.4.6-.4.4c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.4 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.7-.1l2 1c.3.1.5.2.5.3.1.2.1.8-.1 1.3z" /></svg>
+                    </span>
+                    <label className="sr-only" htmlFor="wa">WhatsApp</label>
+                    <input id="wa" className={`${input} pl-11`} style={{ borderColor: LINE }} type="tel" inputMode="tel" value={wa} onChange={(e) => setWa(e.target.value)} autoComplete="tel" autoFocus />
+                  </div>
+                  <button className={`${btn} mt-3 w-full`} style={{ background: "#1FAF55" }}>{t.wa_btn}</button>
+                  <button type="button" onClick={() => setStep("where")} className="mt-3 w-full text-sm font-semibold underline" style={{ color: MUTED }}>
+                    {t.wa_skip}
+                  </button>
+                </form>
+              )}
+
+              {step === "where" && (
+                <form onSubmit={onWhere} className="jb-in">
+                  <h2 className="text-[22px] font-extrabold">{t.where_q}</h2>
+                  <div className="mt-4 grid grid-cols-3 gap-2" role="radiogroup">
+                    {([
+                      ["remote", `🌍 ${t.remote}`],
+                      ["cities", `📍 ${t.cities}`],
+                      ["both", t.both],
+                    ] as const).map(([k, l]) => (
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={mode === k}
+                        key={k}
+                        onClick={() => setMode(k)}
+                        className="rounded-xl border px-2 py-3.5 text-sm font-bold transition"
+                        style={mode === k ? { background: RED, color: "#fff", borderColor: RED } : { borderColor: LINE }}
+                      >
+                        {l}
+                      </button>
+                    ))}
+                  </div>
+                  {mode && mode !== "remote" && (
+                    <div className="jb-in mt-3">
+                      <div className="flex flex-wrap gap-2">
+                        {cityChips.map((c) => {
+                          const on = cities.toLowerCase().split(",").map((x) => x.trim()).includes(c.toLowerCase());
+                          return (
+                            <button type="button" key={c} onClick={() => toggleCity(c)} className={chip(on)} style={on ? { background: INK, borderColor: INK } : { borderColor: LINE }}>
+                              {c}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <input className={`${input} mt-2.5`} style={{ borderColor: LINE }} placeholder={t.cities_ph} value={cities} onChange={(e) => setCities(e.target.value)} aria-label={t.cities} />
+                    </div>
+                  )}
+                  <button className={`${btn} mt-4 w-full`} style={{ background: RED }}>{lang === "es" ? "Continuar →" : "Continue →"}</button>
+                </form>
+              )}
+
+              {step === "role" && (
+                <form onSubmit={onRole} className="jb-in">
+                  <h2 className="text-[22px] font-extrabold">{t.role_q}</h2>
+                  <input className={`${input} mt-4`} style={{ borderColor: LINE }} placeholder={t.role_ph} value={role} onChange={(e) => setRole(e.target.value)} aria-label={t.role_q} autoFocus />
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {t.seniority.map((s) => (
+                      <button type="button" key={s} onClick={() => setSeniority(seniority === s ? "" : s)} className={chip(seniority === s)} style={seniority === s ? { background: INK, borderColor: INK } : { borderColor: LINE }}>
+                        {s}
+                      </button>
+                    ))}
+                  </div>
+                  <button disabled={busy} className={`${btn} mt-4 w-full`} style={{ background: RED }}>{t.activate}</button>
+                </form>
+              )}
+
+              {step === "done" && (
+                <div className="jb-in text-center">
+                  <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full text-2xl" style={{ background: SOFT }}>🌙</div>
+                  <h2 className="mt-3 text-2xl font-extrabold">{t.done_t}</h2>
+                  <p className="mt-2" style={{ color: MUTED }}>{t.done_s(waGiven)}</p>
+                  {plan === "pro" || proAsked ? (
+                    <p className="mt-5 rounded-2xl p-4 text-sm font-semibold" style={{ background: SOFT, color: RED_DARK }}>{t.pro_ok}</p>
+                  ) : (
+                    <div className="mt-5 rounded-2xl border p-5 text-left" style={{ borderColor: LINE }}>
+                      <p className="font-extrabold">{t.pro_q}</p>
+                      <p className="mt-1 text-sm" style={{ color: MUTED }}>{t.pro_s}</p>
+                      <button
+                        onClick={() => {
+                          setProAsked(true);
+                          saveLeadSafe({ plan: "pro_interest" });
+                        }}
+                        className={`${btn} mt-4 w-full`}
+                        style={{ background: RED }}
+                      >
+                        {t.pro_btn}
+                      </button>
+                    </div>
+                  )}
+                  <div className="mt-5 border-t pt-4" style={{ borderColor: LINE }}>
+                    <p className="text-sm font-bold">{t.share_t}</p>
+                    <div className="mt-3 flex justify-center gap-2">
+                      <a className="rounded-xl px-3.5 py-2 text-sm font-bold text-white" style={{ background: "#1FAF55" }} href={`https://wa.me/?text=${encodeURIComponent(t.share_msg)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+                      <a className="rounded-xl px-3.5 py-2 text-sm font-bold text-white" style={{ background: "#0A66C2" }} href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent("https://jobersity.com")}`} target="_blank" rel="noopener noreferrer">LinkedIn</a>
+                      <button onClick={copyLink} className="rounded-xl border px-3.5 py-2 text-sm font-bold" style={{ borderColor: LINE }}>{copied ? t.copied : t.copy}</button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {err && (
+              <p role="alert" className="mt-3 text-sm font-semibold" style={{ color: RED_DARK }}>
+                {err}
+              </p>
+            )}
           </div>
         </div>
       </section>
 
       {/* CÓMO FUNCIONA */}
-      <section id="como" className="mx-auto max-w-6xl px-4 py-20 md:px-6">
-        <h2 className="jb-serif text-4xl md:text-5xl">Así trabaja tu agente</h2>
-        <div className="mt-10 grid gap-4 md:grid-cols-3">
-          {[
-            ["01", "Te entiende", "Lee tu CV o tu LinkedIn y saca tu puesto ideal, tu experiencia y lo que te diferencia."],
-            ["02", "Busca y aplica", "Cada día rastrea ofertas nuevas, aplica a las que encajan y escribe al recruiter en tu nombre."],
-            ["03", "Te avisa", "Cuando una empresa quiere entrevistarte, te llega un email y un WhatsApp. Tú solo te presentas."],
-          ].map(([n, t, d]) => (
-            <div key={n} className={`${card} jb-line`} style={{ background: NIGHT }}>
-              <span className="text-sm font-semibold" style={{ color: LIME }}>{n}</span>
-              <h3 className="mt-3 text-xl font-semibold">{t}</h3>
-              <p className="mt-2" style={{ color: MUTED }}>{d}</p>
+      <section id="como" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-16 md:px-6 md:py-20">
+        <h2 className="text-3xl font-extrabold tracking-tight md:text-[44px]">{t.how_t}</h2>
+        <div className="mt-8 grid gap-4 md:grid-cols-3">
+          {t.how.map(([h, d], i) => (
+            <div key={h} className="rounded-2xl border p-6" style={{ borderColor: LINE }}>
+              <span className="flex h-9 w-9 items-center justify-center rounded-full text-sm font-extrabold text-white" style={{ background: RED }}>{i + 1}</span>
+              <h3 className="mt-4 text-xl font-extrabold">{h}</h3>
+              <p className="mt-2 leading-relaxed" style={{ color: MUTED }}>{d}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* COMPARATIVA */}
+      <section className="px-4 pb-16 md:px-6 md:pb-20">
+        <div className="mx-auto max-w-4xl overflow-hidden rounded-3xl border" style={{ borderColor: LINE }}>
+          <h2 className="px-6 pt-6 text-2xl font-extrabold md:text-3xl">{t.vs_t}</h2>
+          <div className="mt-4 grid grid-cols-2 border-t text-sm font-bold uppercase tracking-wide" style={{ borderColor: LINE }}>
+            <div className="px-6 py-3" style={{ color: MUTED }}>{t.vs_a}</div>
+            <div className="px-6 py-3" style={{ color: RED, background: SOFT }}>{t.vs_b}</div>
+          </div>
+          {t.vs.map(([a, b]) => (
+            <div key={a} className="grid grid-cols-2 border-t text-[15px]" style={{ borderColor: LINE }}>
+              <div className="px-6 py-4" style={{ color: MUTED }}>✕ {a}</div>
+              <div className="px-6 py-4 font-semibold" style={{ background: SOFT }}>✓ {b}</div>
             </div>
           ))}
         </div>
       </section>
 
       {/* PRECIOS */}
-      <section id="precios" className="mx-auto max-w-6xl px-4 pb-20 md:px-6">
-        <h2 className="jb-serif text-4xl md:text-5xl">Precios simples</h2>
-        <div className="mt-10 grid gap-4 md:grid-cols-2">
-          <div className={`${card} jb-line`} style={{ background: NIGHT }}>
-            <h3 className="text-xl font-semibold">Gratis</h3>
-            <p className="mt-2 text-4xl font-semibold">0 €</p>
-            <ul className="mt-6 space-y-2" style={{ color: MUTED }}>
-              <li>✓ Tu agente busca ofertas para ti cada día</li>
-              <li>✓ Aplica a hasta 10 ofertas al mes</li>
-              <li>✓ Avisos por email y WhatsApp</li>
-            </ul>
-            <button onClick={() => startWith("free")} className={`${btnLime} mt-8 w-full border jb-line`} style={{ color: MOON }}>
-              Empezar gratis
-            </button>
-          </div>
-          <div className={`${card} relative`} style={{ background: MOON, color: INK, borderColor: MOON }}>
-            <span className="absolute -top-3 left-6 rounded-full px-3 py-1 text-xs font-bold" style={{ background: LIME, color: INK }}>
-              GARANTIZADO
-            </span>
-            <h3 className="text-xl font-semibold">Pro</h3>
-            <p className="mt-2 text-4xl font-semibold">
-              65 € <span className="text-base font-normal opacity-60">/ mes</span>
-            </p>
-            <ul className="mt-6 space-y-2 opacity-80">
-              <li>✓ Aplicaciones ilimitadas</li>
-              <li>✓ Email directo al recruiter en tu nombre</li>
-              <li>✓ CV y carta adaptados a cada oferta</li>
-              <li>✓ Preparación de cada entrevista</li>
-              <li className="font-semibold opacity-100">✓ Al menos 1 entrevista al mes o te devolvemos el dinero</li>
-            </ul>
-            <button onClick={() => startWith("pro")} className={`${btnLime} mt-8 w-full`} style={{ background: INK, color: LIME }}>
-              Quiero Pro
-            </button>
-            <p className="mt-3 text-xs opacity-60">Cancela cuando quieras.</p>
+      <section id="precios" className="scroll-mt-20 py-16 md:py-20" style={{ background: "#FAFAFA" }}>
+        <div className="mx-auto max-w-5xl px-4 md:px-6">
+          <h2 className="text-center text-3xl font-extrabold tracking-tight md:text-[44px]">{t.price_t}</h2>
+          <div className="mt-10 grid gap-5 md:grid-cols-2">
+            <div className="flex flex-col rounded-3xl border bg-white p-7" style={{ borderColor: LINE }}>
+              <h3 className="text-lg font-extrabold">{t.free}</h3>
+              <p className="mt-2 text-5xl font-extrabold">0 €</p>
+              <ul className="mt-6 flex-1 space-y-3">
+                {t.free_list.map((x) => (
+                  <li key={x} className="flex gap-2.5"><span style={{ color: RED }}>✓</span>{x}</li>
+                ))}
+              </ul>
+              <button onClick={() => startWith("free")} className={`${btn} mt-8 w-full border-2`} style={{ color: INK, borderColor: INK }}>{t.free_cta}</button>
+            </div>
+            <div className="relative flex flex-col rounded-3xl p-7 text-white" style={{ background: RED }}>
+              <span className="absolute -top-3 left-7 rounded-full bg-white px-3 py-1 text-xs font-extrabold" style={{ color: RED }}>{t.guaranteed}</span>
+              <h3 className="text-lg font-extrabold">Pro</h3>
+              <p className="mt-2 text-5xl font-extrabold">
+                65 € <span className="text-base font-semibold opacity-80">{t.per_month}</span>
+              </p>
+              <ul className="mt-6 flex-1 space-y-3">
+                {t.pro_list.map((x) => (
+                  <li key={x} className="flex gap-2.5"><span>✓</span>{x}</li>
+                ))}
+                <li className="flex gap-2.5 rounded-xl bg-white/15 p-3 font-extrabold"><span>🛡️</span>{t.pro_guarantee}</li>
+              </ul>
+              <button onClick={() => startWith("pro")} className={`${btn} mt-8 w-full`} style={{ background: "#fff", color: RED }}>{t.pro_cta}</button>
+              <p className="mt-3 text-center text-xs opacity-90">{t.cancel}</p>
+            </div>
           </div>
         </div>
       </section>
 
       {/* FAQ */}
-      <section className="mx-auto max-w-3xl px-4 pb-24 md:px-6">
-        <h2 className="jb-serif text-4xl">Preguntas</h2>
-        <div className="mt-8 divide-y jb-line">
-          {[
-            ["¿Aplicáis de verdad en mi nombre?", "Sí. Solo a ofertas que encajan con tu perfil y tus preferencias de ubicación. Nunca a cualquier cosa."],
-            ["¿Cómo funciona la garantía Pro?", "Si en un mes de Pro no consigues al menos 1 entrevista, te devolvemos ese mes íntegro. Sin letra pequeña rara."],
-            ["¿Qué hacéis con mi CV?", "Lo usamos solo para buscarte trabajo. No lo vendemos ni lo compartimos con nadie que no sea una empresa a la que aplicamos por ti."],
-            ["¿Funciona para trabajo remoto?", "Sí. Puedes elegir solo remoto, solo ciudades concretas o ambos."],
-          ].map(([q, a]) => (
-            <details key={q} className="group py-5 jb-line">
-              <summary className="cursor-pointer list-none text-lg font-semibold">{q}</summary>
-              <p className="mt-2" style={{ color: MUTED }}>{a}</p>
+      <section id="faq" className="mx-auto max-w-3xl scroll-mt-20 px-4 py-16 md:px-6 md:py-20">
+        <h2 className="text-3xl font-extrabold tracking-tight md:text-[44px]">{t.faq_t}</h2>
+        <div className="mt-8 divide-y border-y" style={{ borderColor: LINE }}>
+          {t.faq.map(([q, a]) => (
+            <details key={q} className="group py-5" style={{ borderColor: LINE }}>
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-lg font-bold">
+                {q}
+                <span className="text-2xl font-normal transition group-open:rotate-45" style={{ color: RED }}>+</span>
+              </summary>
+              <p className="mt-2 leading-relaxed" style={{ color: MUTED }}>{a}</p>
             </details>
           ))}
         </div>
       </section>
 
-      <footer className="border-t jb-line">
-        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-4 py-8 text-sm md:flex-row md:items-center md:px-6" style={{ color: MUTED }}>
+      {/* CTA FINAL */}
+      <section className="px-4 pb-20 md:px-6">
+        <div className="mx-auto max-w-5xl rounded-3xl px-6 py-12 text-center text-white md:py-16" style={{ background: INK }}>
+          <h2 className="mx-auto max-w-2xl text-3xl font-extrabold tracking-tight md:text-4xl">{t.final_t}</h2>
+          <button onClick={() => startWith("free")} className={`${btn} mt-7`} style={{ background: RED }}>{t.final_cta}</button>
+        </div>
+      </section>
+
+      <footer className="border-t pb-24 md:pb-0" style={{ borderColor: LINE }}>
+        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8 text-sm md:flex-row md:items-center md:justify-between md:px-6" style={{ color: MUTED }}>
           <Logo />
-          <div className="flex gap-5">
-            <a href="/bootcamp" className="hover:text-white">Bootcamp</a>
-            <a href="mailto:hola@jobersity.com" className="hover:text-white">hola@jobersity.com</a>
+          <div className="flex flex-wrap gap-x-5 gap-y-2">
+            <a href="mailto:hello@jobersity.com" className="hover:text-black">hello@jobersity.com</a>
+            <Link to="/privacy" className="hover:text-black">{t.privacy}</Link>
+            <Link to="/terms" className="hover:text-black">{t.terms}</Link>
+            <a href="/bootcamp" className="hover:text-black">{t.footer_bootcamp}</a>
           </div>
-          <span>© {new Date().getFullYear()} Jobersity</span>
+          <div className="flex items-center gap-3">
+            {LangSwitch}
+            <span>© {new Date().getFullYear()} Jobersity</span>
+          </div>
         </div>
       </footer>
+
+      {/* CTA fijo móvil */}
+      {!flowVisible && step !== "done" && (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-white/95 p-3 backdrop-blur md:hidden" style={{ borderColor: LINE }}>
+          <button onClick={() => startWith(plan)} className={`${btn} w-full`} style={{ background: RED }}>
+            {step === "start" ? t.mobile_cta : lang === "es" ? "Continuar →" : "Continue →"}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
