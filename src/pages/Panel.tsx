@@ -13,7 +13,7 @@ const SOFT = "#FFF4F4";
 
 type M = {
   id: number; score: number; reason: string; status: string; title: string; company: string; location: string; remote: boolean; url: string;
-  posted_at: string; ai?: boolean; job_lang?: string; salary?: string | null; feedback?: string | null;
+  posted_at: string; ai?: boolean; job_lang?: string; salary?: string | null; feedback?: string | null; source?: string;
 };
 type Lead = {
   email: string; name: string; source: string; cv_filename: string; linkedin_url: string; work_mode: string; cities: string; target_role: string; seniority: string;
@@ -288,6 +288,11 @@ export default function Panel() {
                   {m.job_lang && <span className="rounded-full px-2 py-0.5 font-semibold" style={{ background: "#F3F4F6" }}>🗣 {LNAME[m.job_lang] || m.job_lang.toUpperCase()}</span>}
                   {days !== null && days < 400 && <span className="rounded-full px-2 py-0.5 font-semibold" style={{ background: "#F3F4F6" }}>🕒 {t.days(days)}</span>}
                   {m.salary && <span className="rounded-full px-2 py-0.5 font-semibold" style={{ background: "#F3F4F6" }}>💶 {m.salary}</span>}
+                  {m.source === "adzuna" && (
+                    <a href="https://www.adzuna.es" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold" style={{ background: "#F3F4F6", color: MUTED }}>
+                      <span className="underline">Jobs</span> by Adzuna
+                    </a>
+                  )}
                 </div>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-3" style={{ borderColor: LINE }}>
                   <div className="flex gap-2">
