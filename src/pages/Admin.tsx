@@ -531,7 +531,7 @@ function JobsStatus({ call }: { call: Call }) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <b className="text-sm">Adzuna (ofertas presenciales en España, México y más)</b>
           <span className="rounded-full px-2.5 py-1 text-xs font-bold" style={st.adzuna ? { background: "#DCFCE7", color: "#166534" } : { background: SOFT, color: RED }}>
-            {st.adzuna ? `Conectado · ••••${st.adzuna_last4} · ${st.adzuna_jobs || 0} ofertas · ${st.adzuna_today || 0}/200 llamadas hoy` : "Sin clave"}
+            {st.adzuna ? `Conectado · ••••${st.adzuna_last4} · ${st.adzuna_jobs || 0} ofertas · ${st.adzuna_today || 0}/80 llamadas hoy (máx 2.400/mes, gratis)` : "Sin clave"}
           </span>
         </div>
         {st.adzuna_error && <p className="mt-1 text-xs" style={{ color: RED }}>Último error: {String(st.adzuna_error).slice(0, 160)}</p>}
