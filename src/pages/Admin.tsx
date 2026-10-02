@@ -508,19 +508,61 @@ function AiCard({ call, onDone }: { call: Call; onDone: (m: string) => void }) {
 
 function JobsStatus({ call }: { call: Call }) {
   const [st, setSt] = useState<Record<string, any> | null>(null);
+  const [aid, setAid] = useState("");
+  const [akey, setAkey] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const load = useCallback(() => call<Record<string, any>>("jb_admin_jobs_status").then(setSt).catch(() => null), [call]);
   useEffect(() => {
-    call<Record<string, any>>("jb_admin_jobs_status").then(setSt).catch(() => null);
-  }, [call]);
+    load();
+  }, [load]);
   if (!st) return null;
   return (
-    <div className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
-      {[["Ofertas activas", Number(st.total || 0).toLocaleString("es-ES")], ["En España", st.spain], ["Empresas conectadas", st.companies_ok], ["Empresas por revisar", st.companies_pending]].map(([k, v]) => (
-        <div key={String(k)} className="rounded-xl p-2.5" style={{ background: "#F9FAFB" }}>
-          <div className="text-[11px] font-bold uppercase" style={{ color: MUTED }}>{k}</div>
-          <div className="font-extrabold">{String(v ?? 0)}</div>
+    <>
+      <div className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+        {[["Ofertas activas", Number(st.total || 0).toLocaleString("es-ES")], ["En España", Number(st.spain || 0).toLocaleString("es-ES")], ["Empresas conectadas", st.companies_ok], ["Empresas por revisar", st.companies_pending]].map(([k, v]) => (
+          <div key={String(k)} className="rounded-xl p-2.5" style={{ background: "#F9FAFB" }}>
+            <div className="text-[11px] font-bold uppercase" style={{ color: MUTED }}>{k}</div>
+            <div className="font-extrabold">{String(v ?? 0)}</div>
+          </div>
+        ))}
+      </div>
+      <div className="mt-4 rounded-xl border p-3" style={{ borderColor: LINE }}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <b className="text-sm">Adzuna (ofertas presenciales en España, México y más)</b>
+          <span className="rounded-full px-2.5 py-1 text-xs font-bold" style={st.adzuna ? { background: "#DCFCE7", color: "#166534" } : { background: SOFT, color: RED }}>
+            {st.adzuna ? `Conectado · ••••${st.adzuna_last4} · ${st.adzuna_jobs || 0} ofertas · ${st.adzuna_today || 0}/200 llamadas hoy` : "Sin clave"}
+          </span>
         </div>
-      ))}
-    </div>
+        {st.adzuna_error && <p className="mt-1 text-xs" style={{ color: RED }}>Último error: {String(st.adzuna_error).slice(0, 160)}</p>}
+        <form
+          className="mt-2 flex flex-col gap-2 sm:flex-row"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!aid.trim() || !akey.trim()) return;
+            setBusy(true);
+            setMsg("");
+            try {
+              const r = await call<Record<string, any>>("jb_admin_set_adzuna", { p_app_id: aid.trim(), p_app_key: akey.trim() });
+              setAid("");
+              setAkey("");
+              setMsg(`Conectado ✓ Primera prueba: ${r.jobs} ofertas en Madrid.`);
+              load();
+            } catch (x) {
+              setMsg((x as Error).message);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <input className="rounded-xl border px-3 py-2 text-sm sm:w-40" style={{ borderColor: LINE }} autoComplete="off" placeholder="Application ID" value={aid} onChange={(e) => setAid(e.target.value)} />
+          <input className="flex-1 rounded-xl border px-3 py-2 text-sm" style={{ borderColor: LINE }} type="password" autoComplete="off" placeholder="Application Key" value={akey} onChange={(e) => setAkey(e.target.value)} />
+          <button disabled={busy} className="rounded-xl px-4 py-2 text-sm font-bold text-white disabled:opacity-60" style={{ background: RED }}>{busy ? "Probando…" : "Guardar y probar"}</button>
+        </form>
+        {msg && <p className="mt-2 text-xs font-semibold">{msg}</p>}
+        <p className="mt-1 text-xs" style={{ color: MUTED }}>Los dos datos están en developer.adzuna.com → Dashboard → API Access Details. Se guardan cifrados.</p>
+      </div>
+    </>
   );
 }
 
