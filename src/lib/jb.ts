@@ -177,3 +177,25 @@ export async function flushPending(): Promise<void> {
     /* nada */
   }
 }
+
+// Cifras reales para la portada (ofertas activas, empresas, en España)
+export async function publicStats(): Promise<{ jobs: number; companies: number; spain: number } | null> {
+  try {
+    const r = await fetch(`${SB_URL}/rest/v1/rpc/jb_public_stats`, { method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: "{}" });
+    return r.ok ? await r.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+// Las primeras ofertas del usuario, para enseñarlas al terminar el alta
+export async function firstMatches(id: string): Promise<{ title: string; company: string; location: string; score: number; remote: boolean }[]> {
+  try {
+    const r = await fetch(`${SB_URL}/rest/v1/rpc/jb_panel`, { method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify({ p_id: id }) });
+    if (!r.ok) return [];
+    const d = await r.json();
+    return (d?.matches || []).slice(0, 3);
+  } catch {
+    return [];
+  }
+}

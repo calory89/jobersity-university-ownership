@@ -13,7 +13,7 @@ const SOFT = "#FFF4F4";
 
 type M = {
   id: number; score: number; reason: string; status: string; title: string; company: string; location: string; remote: boolean; url: string;
-  posted_at: string; ai?: boolean; job_lang?: string; salary?: string | null; feedback?: string | null; source?: string;
+  posted_at: string; ai?: boolean; is_new?: boolean; job_lang?: string; salary?: string | null; feedback?: string | null; source?: string;
 };
 type Lead = {
   email: string; name: string; source: string; cv_filename: string; linkedin_url: string; work_mode: string; cities: string; target_role: string; seniority: string;
@@ -21,7 +21,9 @@ type Lead = {
   ai?: { headline?: string; summary?: string; roles?: string[]; skills?: string[]; years?: number } | null;
 };
 type P = { lead: Lead; stats: { found: number; applied: number; interviews: number }; matches: M[] } | null;
-type Tab = "all" | "remote" | "city" | "liked";
+type Tab = "all" | "remote" | "city" | "liked" | "applied" | "interview";
+type Sort = "fit" | "date";
+const PAGE = 30;
 
 const TX = {
   es: {
@@ -32,13 +34,15 @@ const TX = {
     empty_tab: "No hay ofertas en este filtro todavía.",
     status: { found: "Encontrada", applied: "Aplicada", interview: "Entrevista 🎉", offer: "Oferta 🏆", rejected: "Descartada" } as Record<string, string>,
     see: "Ver oferta", notfound: "No encontramos este panel.", home: "Ir a Jobersity",
-    pro_t: "Pásate a Pro y asegúrate la entrevista", pro_s: "Aplicaciones ilimitadas, email directo al recruiter y al menos 1 entrevista al mes o te devolvemos el dinero.",
+    pro_t: "Pásate a Pro y asegúrate la entrevista", pro_s: "Carta adaptada con IA a cada oferta, prioridad en la cola y al menos 1 entrevista al mes o te devolvemos el dinero.",
     pro_btn: "Activar Pro · 65 €/mes", pro_on: "Pro activo", save: "Guarda este enlace: es tu acceso privado al panel.",
     match: "encaje", ai_t: "Tu perfil según nuestra IA", ai_wait: "Nuestra IA está leyendo tu CV…",
     ai_ok: "Revisada por IA", ai_pend: "La IA la está revisando",
     edit: "Editar búsqueda", cancel: "Cancelar", saveb: "Guardar y buscar de nuevo", saving: "Buscando ofertas nuevas…",
     role: "Puesto que buscas", mode: "Modalidad", cities: "Ciudades", only_cities: "Solo en ciudades", which_langs: "Idiomas en los que puedes trabajar",
-    tabs: { all: "Todas", remote: "Remoto", city: "En tu ciudad", liked: "Me interesan" } as Record<Tab, string>,
+    tabs: { all: "Todas", remote: "Remoto", city: "En tu ciudad", liked: "Me interesan", applied: "Aplicadas", interview: "Entrevistas" } as Record<Tab, string>,
+    applied_me: "Ya la apliqué yo", is_new: "Nueva", news: (n: number) => (n === 1 ? "1 oferta nueva desde tu última visita" : `${n} ofertas nuevas desde tu última visita`),
+    sort_fit: "Mejor encaje", sort_date: "Más recientes", more: (n: number) => `Ver ${n} más`,
     like: "Me interesa", dislike: "No me interesa", liked: "Te interesa", undo: "Deshacer",
     days: (n: number) => (n <= 0 ? "hoy" : n === 1 ? "hace 1 día" : `hace ${n} días`),
     saved_ok: "Búsqueda actualizada. La IA está revisando las nuevas ofertas.",
@@ -54,13 +58,15 @@ const TX = {
     empty_tab: "No jobs in this filter yet.",
     status: { found: "Found", applied: "Applied", interview: "Interview 🎉", offer: "Offer 🏆", rejected: "Discarded" } as Record<string, string>,
     see: "View job", notfound: "We couldn't find this dashboard.", home: "Go to Jobersity",
-    pro_t: "Go Pro and lock in your interview", pro_s: "Unlimited applications, direct email to the recruiter and at least 1 interview a month or your money back.",
+    pro_t: "Go Pro and lock in your interview", pro_s: "An AI-tailored cover letter for every job, priority in the queue and at least 1 interview a month or your money back.",
     pro_btn: "Activate Pro · €65/month", pro_on: "Pro active", save: "Save this link: it's your private access to the dashboard.",
     match: "match", ai_t: "Your profile, read by our AI", ai_wait: "Our AI is reading your CV…",
     ai_ok: "Reviewed by AI", ai_pend: "AI is reviewing it",
     edit: "Edit search", cancel: "Cancel", saveb: "Save and search again", saving: "Finding new jobs…",
     role: "Role you want", mode: "Work mode", cities: "Cities", only_cities: "Only in cities", which_langs: "Languages you can work in",
-    tabs: { all: "All", remote: "Remote", city: "In your city", liked: "Interested" } as Record<Tab, string>,
+    tabs: { all: "All", remote: "Remote", city: "In your city", liked: "Interested", applied: "Applied", interview: "Interviews" } as Record<Tab, string>,
+    applied_me: "I applied myself", is_new: "New", news: (n: number) => (n === 1 ? "1 new job since your last visit" : `${n} new jobs since your last visit`),
+    sort_fit: "Best fit", sort_date: "Newest", more: (n: number) => `Show ${n} more`,
     like: "Interested", dislike: "Not for me", liked: "You're interested", undo: "Undo",
     days: (n: number) => (n <= 0 ? "today" : n === 1 ? "1 day ago" : `${n} days ago`),
     saved_ok: "Search updated. Our AI is reviewing the new jobs.",
@@ -99,6 +105,8 @@ export default function Panel() {
   const lang: Lang = leadLang === "en" || leadLang === "es" ? leadLang : browserLang;
   const t = TX[lang];
   const [tab, setTab] = useState<Tab>("all");
+  const [sort, setSort] = useState<Sort>("fit");
+  const [limit, setLimit] = useState(PAGE);
   const [editing, setEditing] = useState(false);
   const [note, setNote] = useState("");
 
@@ -125,18 +133,28 @@ export default function Panel() {
 
   const shown = useMemo(() => {
     const ms = data?.matches || [];
-    if (tab === "remote") return ms.filter((m) => m.remote);
-    if (tab === "city") return ms.filter((m) => myCities.some((c) => (m.location || "").toLowerCase().includes(c)));
-    if (tab === "liked") return ms.filter((m) => m.feedback === "like");
-    return ms;
-  }, [data?.matches, tab, myCities]);
+    let out = ms;
+    if (tab === "remote") out = ms.filter((m) => m.remote);
+    else if (tab === "city") out = ms.filter((m) => myCities.some((c) => (m.location || "").toLowerCase().includes(c)));
+    else if (tab === "liked") out = ms.filter((m) => m.feedback === "like");
+    else if (tab === "applied") out = ms.filter((m) => m.status === "applied");
+    else if (tab === "interview") out = ms.filter((m) => m.status === "interview" || m.status === "offer");
+    const ts = (m: M) => (m.posted_at ? new Date(m.posted_at).getTime() : 0);
+    return [...out].sort((a, b) => (sort === "date" ? ts(b) - ts(a) : b.score - a.score || ts(b) - ts(a)));
+  }, [data?.matches, tab, myCities, sort]);
 
-  async function feedback(m: M, v: "like" | "dislike" | "clear") {
+  useEffect(() => setLimit(PAGE), [tab, sort]);
+
+  async function feedback(m: M, v: "like" | "dislike" | "clear" | "applied") {
     if (!id || !data) return;
     // respuesta inmediata en pantalla
     setData({
       ...data,
-      matches: v === "dislike" ? data.matches.filter((x) => x.id !== m.id) : data.matches.map((x) => (x.id === m.id ? { ...x, feedback: v === "clear" ? null : v } : x)),
+      matches:
+        v === "dislike"
+          ? data.matches.filter((x) => x.id !== m.id)
+          : data.matches.map((x) => (x.id === m.id ? (v === "applied" ? { ...x, status: "applied", feedback: "like" } : { ...x, feedback: v === "clear" ? null : v }) : x)),
+      stats: v === "applied" ? { ...data.stats, applied: data.stats.applied + 1 } : data.stats,
     });
     await rpc("jb_panel_feedback", { p_id: id, p_match: m.id, p_v: v }).catch(() => null);
   }
@@ -158,7 +176,10 @@ export default function Panel() {
     remote: matches.filter((m) => m.remote).length,
     city: matches.filter((m) => myCities.some((c) => (m.location || "").toLowerCase().includes(c))).length,
     liked: matches.filter((m) => m.feedback === "like").length,
+    applied: matches.filter((m) => m.status === "applied").length,
+    interview: matches.filter((m) => m.status === "interview" || m.status === "offer").length,
   };
+  const newCount = matches.filter((m) => m.is_new).length;
 
   return (
     <div className="min-h-screen bg-[#FAFAFA]" style={{ fontFamily: "Inter, system-ui, sans-serif", color: INK }}>
@@ -237,8 +258,102 @@ export default function Panel() {
 
         {!lead.ai && !lead.ai_pending && id && <UploadCv id={id} lang={lang} onDone={load} />}
 
+        {newCount > 0 && (
+          <p className="mt-6 inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-bold" style={{ background: SOFT, color: RED }}>✨ {t.news(newCount)}</p>
+        )}
+        {matches.length > 0 && (
+          <div className="mt-4 flex items-center justify-between gap-2">
+            <span />
+            <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} className="rounded-lg border bg-white px-2 py-1.5 text-sm font-semibold" style={{ borderColor: LINE }} aria-label="sort">
+              <option value="fit">{t.sort_fit}</option>
+              <option value="date">{t.sort_date}</option>
+            </select>
+          </div>
+        )}
+        {matches.length > 0 && (
+          <div className="mt-2 flex gap-2 overflow-x-auto pb-1" role="tablist">
+            {(["all", "remote", "city", "liked", "applied", "interview"] as Tab[]).filter((k) => (k !== "city" || myCities.length > 0) && (k === "all" || k === "remote" || k === "city" || counts[k] > 0)).map((k) => (
+              <button
+                key={k}
+                role="tab"
+                aria-selected={tab === k}
+                onClick={() => setTab(k)}
+                className="whitespace-nowrap rounded-full border px-3.5 py-2 text-sm font-bold"
+                style={tab === k ? { background: INK, color: "#fff", borderColor: INK } : { borderColor: LINE, background: "#fff" }}
+              >
+                {t.tabs[k]} <span className="opacity-60">{counts[k]}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="mt-3 space-y-3">
+          {!matches.length && <div className="rounded-2xl border bg-white p-6 text-center" style={{ borderColor: LINE, color: MUTED }}>{t.empty}</div>}
+          {matches.length > 0 && !shown.length && <div className="rounded-2xl border bg-white p-6 text-center" style={{ borderColor: LINE, color: MUTED }}>{t.empty_tab}</div>}
+          {shown.slice(0, limit).map((m) => {
+            const [bg, fg] = SC[m.status] || SC.found;
+            const days = m.posted_at ? Math.floor((Date.now() - new Date(m.posted_at).getTime()) / 86400000) : null;
+            const liked = m.feedback === "like";
+            return (
+              <div key={m.id} className="rounded-2xl border bg-white p-4 md:p-5" style={{ borderColor: m.status === "interview" || m.status === "offer" ? "#86EFAC" : liked ? RED : LINE }}>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-base font-extrabold" style={{ background: SOFT, color: RED }} aria-hidden>
+                      {(m.company || "?").trim().charAt(0).toUpperCase()}
+                    </div>
+                    <div className="min-w-0">
+                    <h3 className="font-bold leading-snug">
+                      {m.is_new && <span className="mr-1.5 rounded px-1.5 py-0.5 align-middle text-[10px] font-extrabold uppercase text-white" style={{ background: RED }}>{t.is_new}</span>}
+                      {m.title}
+                    </h3>
+                    <p className="mt-0.5 text-sm" style={{ color: MUTED }}>{[m.company, m.location, m.remote ? t.remote : ""].filter(Boolean).join(" · ")}</p>
+                    {m.reason && <p className="mt-2 text-sm">{m.reason}</p>}
+                    </div>
+                  </div>
+                  <span className="whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold" style={{ background: bg, color: fg }}>{t.status[m.status] || m.status}</span>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs" style={{ color: MUTED }}>
+                  <span className="rounded-full px-2 py-0.5 font-bold" style={{ background: SOFT, color: RED }}>{m.score}% {t.match}</span>
+                  <span className="rounded-full px-2 py-0.5 font-semibold" style={{ background: "#F3F4F6" }}>{m.ai ? `✓ ${t.ai_ok}` : `… ${t.ai_pend}`}</span>
+                  {m.job_lang && <span className="rounded-full px-2 py-0.5 font-semibold" style={{ background: "#F3F4F6" }}>🗣 {LNAME[m.job_lang] || m.job_lang.toUpperCase()}</span>}
+                  {days !== null && days < 400 && <span className="rounded-full px-2 py-0.5 font-semibold" style={{ background: "#F3F4F6" }}>🕒 {t.days(days)}</span>}
+                  {m.salary && <span className="rounded-full px-2 py-0.5 font-semibold" style={{ background: "#F3F4F6" }}>💶 {m.salary}</span>}
+                  {m.source === "adzuna" && (
+                    <a href="https://www.adzuna.es" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold" style={{ background: "#F3F4F6", color: MUTED }}>
+                      <span className="underline">Jobs</span> by Adzuna
+                    </a>
+                  )}
+                </div>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-3" style={{ borderColor: LINE }}>
+                  <div className="flex flex-wrap gap-2">
+                    {m.status === "found" &&
+                      (liked ? (
+                        <button onClick={() => feedback(m, "clear")} className="rounded-lg px-3 py-1.5 text-sm font-bold" style={{ background: SOFT, color: RED }}>♥ {t.liked} · {t.undo}</button>
+                      ) : (
+                        <>
+                          <button onClick={() => feedback(m, "like")} className="rounded-lg border px-3 py-1.5 text-sm font-bold" style={{ borderColor: LINE }}>♡ {t.like}</button>
+                          <button onClick={() => feedback(m, "dislike")} className="rounded-lg border px-3 py-1.5 text-sm font-semibold" style={{ borderColor: LINE, color: MUTED }}>✕ {t.dislike}</button>
+                        </>
+                      ))}
+                    {m.status === "found" && (
+                      <button onClick={() => feedback(m, "applied")} className="rounded-lg border px-3 py-1.5 text-sm font-semibold" style={{ borderColor: LINE, color: "#3730A3" }}>✓ {t.applied_me}</button>
+                    )}
+                  </div>
+                  <a href={m.url} target="_blank" rel="noopener noreferrer" className="text-sm font-bold" style={{ color: RED }}>{t.see} →</a>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {shown.length > limit && (
+          <button onClick={() => setLimit(limit + PAGE)} className="mt-4 w-full rounded-xl border bg-white py-3 font-bold" style={{ borderColor: LINE }}>
+            {t.more(Math.min(PAGE, shown.length - limit))}
+          </button>
+        )}
+
         {!lead.paid ? (
-          <div className="mt-4 flex flex-col items-start justify-between gap-3 rounded-2xl p-5 text-white md:flex-row md:items-center" style={{ background: RED }}>
+          <div className="mt-8 flex flex-col items-start justify-between gap-3 rounded-2xl p-5 text-white md:flex-row md:items-center" style={{ background: RED }}>
             <div>
               <p className="text-lg font-extrabold">{t.pro_t}</p>
               <p className="mt-1 text-sm opacity-90">{t.pro_s}</p>
@@ -258,70 +373,6 @@ export default function Panel() {
           <p className="mt-4 inline-flex rounded-full px-3 py-1 text-sm font-bold" style={{ background: "#DCFCE7", color: "#166534" }}>✓ {t.pro_on}</p>
         )}
 
-        {matches.length > 0 && (
-          <div className="mt-6 flex gap-2 overflow-x-auto pb-1" role="tablist">
-            {(["all", "remote", "city", "liked"] as Tab[]).filter((k) => k !== "city" || myCities.length > 0).map((k) => (
-              <button
-                key={k}
-                role="tab"
-                aria-selected={tab === k}
-                onClick={() => setTab(k)}
-                className="whitespace-nowrap rounded-full border px-3.5 py-2 text-sm font-bold"
-                style={tab === k ? { background: INK, color: "#fff", borderColor: INK } : { borderColor: LINE, background: "#fff" }}
-              >
-                {t.tabs[k]} <span className="opacity-60">{counts[k]}</span>
-              </button>
-            ))}
-          </div>
-        )}
-
-        <div className="mt-3 space-y-3">
-          {!matches.length && <div className="rounded-2xl border bg-white p-6 text-center" style={{ borderColor: LINE, color: MUTED }}>{t.empty}</div>}
-          {matches.length > 0 && !shown.length && <div className="rounded-2xl border bg-white p-6 text-center" style={{ borderColor: LINE, color: MUTED }}>{t.empty_tab}</div>}
-          {shown.map((m) => {
-            const [bg, fg] = SC[m.status] || SC.found;
-            const days = m.posted_at ? Math.floor((Date.now() - new Date(m.posted_at).getTime()) / 86400000) : null;
-            const liked = m.feedback === "like";
-            return (
-              <div key={m.id} className="rounded-2xl border bg-white p-4 md:p-5" style={{ borderColor: m.status === "interview" || m.status === "offer" ? "#86EFAC" : liked ? RED : LINE }}>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h3 className="font-bold leading-snug">{m.title}</h3>
-                    <p className="mt-0.5 text-sm" style={{ color: MUTED }}>{[m.company, m.location, m.remote ? t.remote : ""].filter(Boolean).join(" · ")}</p>
-                    {m.reason && <p className="mt-2 text-sm">{m.reason}</p>}
-                  </div>
-                  <span className="whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold" style={{ background: bg, color: fg }}>{t.status[m.status] || m.status}</span>
-                </div>
-                <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs" style={{ color: MUTED }}>
-                  <span className="rounded-full px-2 py-0.5 font-bold" style={{ background: SOFT, color: RED }}>{m.score}% {t.match}</span>
-                  <span className="rounded-full px-2 py-0.5 font-semibold" style={{ background: "#F3F4F6" }}>{m.ai ? `✓ ${t.ai_ok}` : `… ${t.ai_pend}`}</span>
-                  {m.job_lang && <span className="rounded-full px-2 py-0.5 font-semibold" style={{ background: "#F3F4F6" }}>🗣 {LNAME[m.job_lang] || m.job_lang.toUpperCase()}</span>}
-                  {days !== null && days < 400 && <span className="rounded-full px-2 py-0.5 font-semibold" style={{ background: "#F3F4F6" }}>🕒 {t.days(days)}</span>}
-                  {m.salary && <span className="rounded-full px-2 py-0.5 font-semibold" style={{ background: "#F3F4F6" }}>💶 {m.salary}</span>}
-                  {m.source === "adzuna" && (
-                    <a href="https://www.adzuna.es" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold" style={{ background: "#F3F4F6", color: MUTED }}>
-                      <span className="underline">Jobs</span> by Adzuna
-                    </a>
-                  )}
-                </div>
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-3" style={{ borderColor: LINE }}>
-                  <div className="flex gap-2">
-                    {m.status === "found" &&
-                      (liked ? (
-                        <button onClick={() => feedback(m, "clear")} className="rounded-lg px-3 py-1.5 text-sm font-bold" style={{ background: SOFT, color: RED }}>♥ {t.liked} · {t.undo}</button>
-                      ) : (
-                        <>
-                          <button onClick={() => feedback(m, "like")} className="rounded-lg border px-3 py-1.5 text-sm font-bold" style={{ borderColor: LINE }}>♡ {t.like}</button>
-                          <button onClick={() => feedback(m, "dislike")} className="rounded-lg border px-3 py-1.5 text-sm font-semibold" style={{ borderColor: LINE, color: MUTED }}>✕ {t.dislike}</button>
-                        </>
-                      ))}
-                  </div>
-                  <a href={m.url} target="_blank" rel="noopener noreferrer" className="text-sm font-bold" style={{ color: RED }}>{t.see} →</a>
-                </div>
-              </div>
-            );
-          })}
-        </div>
 
         <p className="mt-8 text-center text-xs" style={{ color: MUTED }}>{t.save}</p>
       </main>

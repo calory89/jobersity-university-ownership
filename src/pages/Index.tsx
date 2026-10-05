@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { saveLeadSafe, uploadCv, utm, leadCount, flushPending, leadId, queueCvForAi } from "@/lib/jb";
+import { saveLeadSafe, uploadCv, utm, leadCount, flushPending, leadId, queueCvForAi, publicStats, firstMatches } from "@/lib/jb";
 import { WISE_PRO_URL } from "@/lib/auth";
 import { T, Lang, detectCountry, detectLang, emailSuggestion, DIAL, CITIES } from "@/lib/i18n";
 import CitySearch, { LANGS } from "@/components/CitySearch";
@@ -63,6 +63,8 @@ export default function Index({ forced }: { forced?: Lang }) {
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(false);
   const [count, setCount] = useState<number | null>(null);
+  const [stats, setStats] = useState<{ jobs: number; companies: number; spain: number } | null>(null);
+  const [first, setFirst] = useState<{ title: string; company: string; location: string; score: number; remote: boolean }[] | null>(null);
   const [proAsked, setProAsked] = useState(Boolean(saved.proAsked));
   const [copied, setCopied] = useState(false);
   const [flowVisible, setFlowVisible] = useState(true);
@@ -85,6 +87,7 @@ export default function Index({ forced }: { forced?: Lang }) {
 
   useEffect(() => {
     leadCount().then(setCount);
+    publicStats().then(setStats);
     flushPending();
   }, []);
 
@@ -96,6 +99,23 @@ export default function Index({ forced }: { forced?: Lang }) {
       /* nada */
     }
   }, [step, plan, fileName, email, wa, waGiven, mode, cities, role, seniority, proAsked, langs, cityCc]);
+
+  // al terminar el alta, enseñar las primeras ofertas en cuanto el motor las encuentra (se busca en segundo plano)
+  useEffect(() => {
+    if (step !== "done") return;
+    let stop = false;
+    let tries = 0;
+    const tick = async () => {
+      if (stop) return;
+      const m = await firstMatches(leadId());
+      if (m.length) return setFirst(m);
+      if (++tries < 24) setTimeout(tick, 5000);
+    };
+    tick();
+    return () => {
+      stop = true;
+    };
+  }, [step]);
 
   // animación de escaneo
   useEffect(() => {
@@ -283,12 +303,17 @@ export default function Index({ forced }: { forced?: Lang }) {
         <div className="mx-auto grid max-w-6xl items-start gap-8 px-4 pb-16 pt-8 md:grid-cols-[1.05fr_1fr] md:gap-12 md:px-6 md:pb-24 md:pt-16">
           <div>
             <p className="mb-4 inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-xs font-semibold shadow-sm" style={{ color: RED }}>
-              <span className="h-1.5 w-1.5 rounded-full" style={{ background: RED }} /> {t.badge}
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full" style={{ background: RED }} />{" "}
+              {stats
+                ? lang === "es"
+                  ? `${stats.jobs.toLocaleString("es-ES")} ofertas activas de ${stats.companies.toLocaleString("es-ES")} empresas`
+                  : `${stats.jobs.toLocaleString("en-GB")} live jobs from ${stats.companies.toLocaleString("en-GB")} companies`
+                : t.badge}
             </p>
-            <h1 className="text-[40px] font-extrabold leading-[1.05] tracking-tight md:text-[64px]">
+            <h1 className="text-[34px] font-extrabold leading-[1.05] tracking-tight sm:text-[40px] md:text-[64px]">
               {t.h1a} <span style={{ color: RED }}>{t.h1b}</span>
             </h1>
-            <p className="mt-5 max-w-lg text-[17px] leading-relaxed md:text-lg" style={{ color: MUTED }}>
+            <p className="mt-4 max-w-lg text-[15px] leading-relaxed md:mt-5 md:text-lg" style={{ color: MUTED }}>
               {t.sub}
             </p>
             <ul className="mt-6 hidden space-y-2.5 md:block">
@@ -391,6 +416,11 @@ export default function Index({ forced }: { forced?: Lang }) {
                     </div>
                     <button className={btn} style={{ background: INK }}>{t.li_btn}</button>
                   </form>
+                  <p className="mt-2 text-xs" style={{ color: MUTED }}>
+                    {lang === "es"
+                      ? "Consejo: en LinkedIn pulsa Más → Guardar en PDF y súbelo arriba. Así la IA lee todo tu perfil."
+                      : "Tip: on LinkedIn tap More → Save to PDF and upload it above. That way our AI reads your whole profile."}
+                  </p>
                 </div>
               )}
 
@@ -534,6 +564,27 @@ export default function Index({ forced }: { forced?: Lang }) {
                   <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full text-2xl" style={{ background: SOFT }}>🌙</div>
                   <h2 className="mt-3 text-2xl font-extrabold">{t.done_t}</h2>
                   <p className="mt-2" style={{ color: MUTED }}>{t.done_s(waGiven)}</p>
+                  <div className="mt-4 space-y-2 text-left">
+                    {first === null || first.length === 0 ? (
+                      <p className="flex items-center justify-center gap-2 rounded-xl p-3 text-sm font-semibold" style={{ background: SOFT, color: RED }}>
+                        <span className="h-2 w-2 animate-pulse rounded-full" style={{ background: RED }} />
+                        {lang === "es" ? "Buscando tus primeras ofertas…" : "Finding your first jobs…"}
+                      </p>
+                    ) : (
+                      <>
+                        <p className="text-center text-xs font-bold uppercase tracking-wide" style={{ color: RED }}>{lang === "es" ? "Tus primeras ofertas" : "Your first matches"}</p>
+                        {first.map((m) => (
+                          <div key={m.title + m.company} className="rounded-xl border p-3" style={{ borderColor: LINE }}>
+                            <div className="flex items-start justify-between gap-2">
+                              <b className="text-sm leading-snug">{m.title}</b>
+                              <span className="whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-bold" style={{ background: SOFT, color: RED }}>{m.score}%</span>
+                            </div>
+                            <p className="mt-0.5 truncate text-xs" style={{ color: MUTED }}>{[m.company, m.location, m.remote ? (lang === "es" ? "Remoto" : "Remote") : ""].filter(Boolean).join(" · ")}</p>
+                          </div>
+                        ))}
+                      </>
+                    )}
+                  </div>
                   <a href={`/panel/${leadId()}`} className={`${btn} mt-5 w-full`} style={{ background: INK }}>
                     {lang === "es" ? "Ver mi panel →" : "Open my dashboard →"}
                   </a>
