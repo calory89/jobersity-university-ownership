@@ -172,7 +172,7 @@ export default function Admin() {
 }
 
 function Dashboard({ session, onOut }: { session: Session; onOut: () => void }) {
-  const [tab, setTab] = useState<"resumen" | "usuarios">("resumen");
+  const [tab, setTab] = useState<"resumen" | "usuarios" | "aplicaciones">("resumen");
   const [stats, setStats] = useState<Stats | null>(null);
   const [leads, setLeads] = useState<Lead[]>([]);
   const [q, setQ] = useState("");
@@ -245,7 +245,7 @@ function Dashboard({ session, onOut }: { session: Session; onOut: () => void }) 
             <span className="hidden sm:inline">Jobersity · Admin</span>
           </div>
           <div className="flex items-center gap-1 rounded-xl p-1" style={{ background: "#F3F4F6" }}>
-            {(["resumen", "usuarios"] as const).map((t) => (
+            {(["resumen", "usuarios", "aplicaciones"] as const).map((t) => (
               <button key={t} onClick={() => setTab(t)} className="rounded-lg px-3 py-1.5 text-sm font-bold capitalize" style={tab === t ? { background: "#fff", boxShadow: "0 1px 2px rgba(0,0,0,.08)" } : { color: MUTED }}>
                 {t}
               </button>
@@ -260,6 +260,7 @@ function Dashboard({ session, onOut }: { session: Session; onOut: () => void }) 
 
       <main className="mx-auto max-w-7xl px-4 py-6">
         {tab === "resumen" && stats && <Resumen stats={stats} call={call} onDone={(m) => { setToast(m); load(); }} />}
+        {tab === "aplicaciones" && <ApplyQueue call={call} onDone={setToast} />}
         {tab === "usuarios" && (
           <div>
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
@@ -336,6 +337,78 @@ function Dashboard({ session, onOut }: { session: Session; onOut: () => void }) 
 }
 
 type Call = <T>(fn: string, args?: Record<string, unknown>) => Promise<T>;
+
+type AppItem = {
+  id: number; status: string; letter: string | null; answers: Record<string, string | null> | null; error: string | null; created_at: string; ready_at: string | null; applied_at: string | null;
+  email: string; name: string; whatsapp: string; cv_path: string | null; linkedin_url: string | null; score: number; title: string; company: string; location: string; url: string;
+};
+const AQ_LABEL: Record<string, string> = { queued: "IA preparando", ready: "Lista para enviar", error: "Error IA", applied: "Aplicada", skipped: "Descartada" };
+const AQ_Q: Record<string, string> = { why_company: "¿Por qué esta empresa?", why_you: "¿Por qué tú?", notice_period: "Preaviso", salary_expectation: "Salario", work_authorization: "Permiso de trabajo" };
+
+// cola de candidaturas: la IA prepara carta + respuestas, una persona la envía en la web de la empresa
+function ApplyQueue({ call, onDone }: { call: Call; onDone: (m: string) => void }) {
+  const [d, setD] = useState<{ counts: Record<string, number>; items: AppItem[] } | null>(null);
+  const [f, setF] = useState("ready");
+  const load = useCallback(() => { call<{ counts: Record<string, number>; items: AppItem[] }>("jb_admin_apply_queue").then(setD).catch((e) => onDone((e as Error).message)); }, [call, onDone]);
+  useEffect(() => { load(); const iv = setInterval(load, 30000); return () => clearInterval(iv); }, [load]);
+  async function mark(it: AppItem, st: string) {
+    await call("jb_admin_apply_mark", { p_id: it.id, p_status: st }).catch((e) => onDone((e as Error).message));
+    onDone(st === "applied" ? "Marcada como aplicada ✓" : st === "queued" ? "Reintentando con IA" : "Descartada");
+    load();
+  }
+  function copy(txt: string) { navigator.clipboard?.writeText(txt).then(() => onDone("Copiado")).catch(() => null); }
+  if (!d) return <p style={{ color: MUTED }}>Cargando…</p>;
+  const items = d.items.filter((i) => i.status === f);
+  return (
+    <div>
+      <p className="text-sm" style={{ color: MUTED }}>Solo entran usuarios que dieron consentimiento para aplicar, ofertas con 75%+ de encaje y máx. 10/mes (gratis) o 60/mes (Pro). La IA prepara carta y respuestas; tú abres la oferta, pegas y marcas "Aplicada".</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {["ready", "queued", "error", "applied", "skipped"].map((k) => (
+          <button key={k} onClick={() => setF(k)} className="rounded-full border px-3 py-1.5 text-xs font-bold" style={f === k ? { background: INK, color: "#fff", borderColor: INK } : { borderColor: LINE, background: "#fff" }}>
+            {AQ_LABEL[k]} <span className="opacity-60">{d.counts[k] || 0}</span>
+          </button>
+        ))}
+      </div>
+      <div className="mt-4 space-y-3">
+        {!items.length && <div className="rounded-2xl border bg-white p-8 text-center text-sm" style={{ borderColor: LINE, color: MUTED }}>Nada aquí.</div>}
+        {items.map((it) => (
+          <div key={it.id} className="rounded-2xl border bg-white p-4" style={{ borderColor: LINE }}>
+            <div className="flex flex-col gap-1 md:flex-row md:items-start md:justify-between">
+              <div>
+                <p className="font-bold">{it.title} <span style={{ color: MUTED }}>· {it.company}</span></p>
+                <p className="text-xs" style={{ color: MUTED }}>{it.location} · {it.score}% encaje · para <b>{it.name || it.email}</b> ({it.email}{it.whatsapp ? ` · ${it.whatsapp}` : ""})</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <a href={it.url} target="_blank" rel="noopener noreferrer" className="rounded-lg px-3 py-1.5 text-xs font-bold text-white" style={{ background: RED }}>Abrir oferta ↗</a>
+                {it.linkedin_url && <a href={it.linkedin_url} target="_blank" rel="noopener noreferrer" className="rounded-lg border px-3 py-1.5 text-xs font-bold" style={{ borderColor: LINE }}>LinkedIn</a>}
+                {it.status === "ready" && <button onClick={() => mark(it, "applied")} className="rounded-lg px-3 py-1.5 text-xs font-bold text-white" style={{ background: "#166534" }}>✓ Aplicada</button>}
+                {(it.status === "ready" || it.status === "error") && <button onClick={() => mark(it, "skipped")} className="rounded-lg border px-3 py-1.5 text-xs font-bold" style={{ borderColor: LINE, color: MUTED }}>Descartar</button>}
+                {(it.status === "error" || it.status === "skipped") && <button onClick={() => mark(it, "queued")} className="rounded-lg border px-3 py-1.5 text-xs font-bold" style={{ borderColor: LINE }}>Reintentar</button>}
+              </div>
+            </div>
+            {it.error && <p className="mt-2 text-xs" style={{ color: RED }}>{it.error}</p>}
+            {it.letter && (
+              <div className="mt-3 rounded-xl p-3 text-sm leading-relaxed" style={{ background: "#F9FAFB" }}>
+                <div className="mb-1 flex items-center justify-between"><b className="text-xs uppercase" style={{ color: MUTED }}>Carta</b><button onClick={() => copy(it.letter!)} className="text-xs font-bold" style={{ color: RED }}>Copiar</button></div>
+                <p className="whitespace-pre-wrap">{it.letter}</p>
+              </div>
+            )}
+            {it.answers && (
+              <div className="mt-2 grid gap-2 md:grid-cols-2">
+                {Object.entries(it.answers).filter(([, v]) => v).map(([k, v]) => (
+                  <div key={k} className="rounded-xl border p-2.5 text-xs" style={{ borderColor: LINE }}>
+                    <div className="flex justify-between"><b>{AQ_Q[k] || k}</b><button onClick={() => copy(String(v))} className="font-bold" style={{ color: RED }}>Copiar</button></div>
+                    <p className="mt-1" style={{ color: MUTED }}>{v}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function Resumen({ stats, call, onDone }: { stats: Stats; call: Call; onDone: (m: string) => void }) {
   const [busy, setBusy] = useState(false);
