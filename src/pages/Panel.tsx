@@ -17,7 +17,7 @@ type M = {
 };
 type Lead = {
   email: string; name: string; source: string; cv_filename: string; linkedin_url: string; work_mode: string; cities: string; target_role: string; seniority: string;
-  plan: string; paid: boolean; created_at: string; whatsapp: string; ai_pending?: boolean; languages?: string[]; chosen_languages?: string[] | null; country?: string;
+  plan: string; paid: boolean; created_at: string; whatsapp: string; ai_pending?: boolean; languages?: string[]; chosen_languages?: string[] | null; country?: string; lang?: string;
   ai?: { headline?: string; summary?: string; roles?: string[]; skills?: string[]; years?: number } | null;
 };
 type P = { lead: Lead; stats: { found: number; applied: number; interviews: number }; matches: M[] } | null;
@@ -79,15 +79,25 @@ const SC: Record<string, [string, string]> = {
 };
 const LNAME: Record<string, string> = Object.fromEntries(LANGS);
 
+// el enlace del panel se puede compartir: no enseñamos el email entero
+function maskEmail(e?: string) {
+  if (!e || !e.includes("@")) return "";
+  const [u, d] = e.split("@");
+  return `${u.slice(0, 2)}•••@${d}`;
+}
+
 function splitCities(s: string) {
   return s.split(",").map((x) => x.trim()).filter(Boolean);
 }
 
 export default function Panel() {
   const { id } = useParams();
-  const [lang] = useState<Lang>(() => detectLang(detectCountry()));
-  const t = TX[lang];
+  const [browserLang] = useState<Lang>(() => detectLang(detectCountry()));
   const [data, setData] = useState<P | undefined>(undefined);
+  // el panel sale en el idioma que eligió el usuario al darse de alta (si no, el del navegador)
+  const leadLang = data?.lead?.lang?.slice(0, 2);
+  const lang: Lang = leadLang === "en" || leadLang === "es" ? leadLang : browserLang;
+  const t = TX[lang];
   const [tab, setTab] = useState<Tab>("all");
   const [editing, setEditing] = useState(false);
   const [note, setNote] = useState("");
@@ -158,7 +168,7 @@ export default function Panel() {
             <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden><rect width="32" height="32" rx="9" fill={RED} /><path d="M21.5 9.5a8 8 0 1 0 1.6 11.3A6.4 6.4 0 0 1 21.5 9.5z" fill="#fff" /></svg>
             jobersity
           </Link>
-          <span className="truncate pl-3 text-sm" style={{ color: MUTED }}>{lead.email}</span>
+          <span className="truncate pl-3 text-sm" style={{ color: MUTED }}>{maskEmail(lead.email)}</span>
         </div>
       </header>
 

@@ -1,15 +1,12 @@
-import { Toaster } from "@/components/ui/toaster";
-import { Toaster as Sonner } from "@/components/ui/sonner";
-import { TooltipProvider } from "@/components/ui/tooltip";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-import { useEffect } from "react";
+import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { lazy, Suspense, useEffect } from "react";
 import Index from "./pages/Index";
-import Legal from "./pages/Legal";
-import Admin from "./pages/Admin";
-import Panel from "./pages/Panel";
 
-const queryClient = new QueryClient();
+// El admin, el panel y las páginas legales se cargan solo cuando se visitan (la portada pesa mucho menos)
+const Legal = lazy(() => import("./pages/Legal"));
+const Admin = lazy(() => import("./pages/Admin"));
+const Panel = lazy(() => import("./pages/Panel"));
+const NotFound = lazy(() => import("./pages/NotFound"));
 
 // El WordPress antiguo del bootcamp vive en bootcamp.jobersity.com (servidor Raiola)
 const BOOTCAMP_URL = "https://bootcamp.jobersity.com/";
@@ -22,11 +19,8 @@ function Bootcamp() {
 }
 
 const App = () => (
-  <QueryClientProvider client={queryClient}>
-    <TooltipProvider>
-      <Toaster />
-      <Sonner />
       <BrowserRouter>
+        <Suspense fallback={<div className="min-h-screen bg-white" />}>
         <Routes>
           <Route path="/" element={<Index />} />
           <Route path="/es" element={<Index forced="es" />} />
@@ -37,11 +31,10 @@ const App = () => (
           <Route path="/panel/:id" element={<Panel />} />
           <Route path="/bootcamp/*" element={<Bootcamp />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
+        </Suspense>
       </BrowserRouter>
-    </TooltipProvider>
-  </QueryClientProvider>
 );
 
 export default App;

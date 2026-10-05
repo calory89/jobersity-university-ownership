@@ -183,7 +183,7 @@ export default function Index({ forced }: { forced?: Lang }) {
     if (role.trim().length < 2) return setErr(lang === "es" ? "Escribe el puesto que buscas." : "Tell us the role you want.");
     if (!langs.length) return setErr(lang === "es" ? "Elige al menos un idioma." : "Pick at least one language.");
     setBusy(true);
-    await saveLeadSafe({ target_role: role.trim() || undefined, seniority: seniority || undefined, languages: langs, plan, last_step: "done" });
+    await saveLeadSafe({ target_role: role.trim() || undefined, seniority: seniority || undefined, languages: langs, plan, apply_consent: true, last_step: "done" });
     setBusy(false);
     setStep("done");
   }
@@ -521,6 +521,11 @@ export default function Index({ forced }: { forced?: Lang }) {
                     })}
                   </div>
                   <button disabled={busy} className={`${btn} mt-4 w-full`} style={{ background: RED }}>{t.activate}</button>
+                  <p className="mt-2 text-center text-xs leading-relaxed" style={{ color: MUTED }}>
+                    {lang === "es"
+                      ? "Al activar, autorizas a Jobersity a enviar tu CV y tu candidatura a las ofertas que encajen contigo. Puedes pararlo cuando quieras."
+                      : "By activating, you authorise Jobersity to send your CV and application to jobs that fit you. You can stop it anytime."}
+                  </p>
                 </form>
               )}
 
@@ -667,7 +672,6 @@ export default function Index({ forced }: { forced?: Lang }) {
             <a href="mailto:hello@jobersity.com" className="hover:text-black">hello@jobersity.com</a>
             <Link to="/privacy" className="hover:text-black">{t.privacy}</Link>
             <Link to="/terms" className="hover:text-black">{t.terms}</Link>
-            <a href="/bootcamp" className="hover:text-black">{t.footer_bootcamp}</a>
           </div>
           <div className="flex items-center gap-3">
             {LangSwitch}
