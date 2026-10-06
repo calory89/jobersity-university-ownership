@@ -9,24 +9,44 @@ const RH_API = "https://nylmhdtlshhtjkuvfbms.supabase.co/rest/v1/rpc/community_f
 const RH_ANON =
   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im55bG1oZHRsc2hodGprdXZmYm1zIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzE2MTg3MzMsImV4cCI6MjA4NzE5NDczM30.KHhGDOexuJeD-i4yyFWi7FInTfA2DIeAs8lpjD1f0Yc";
 
-type Home = { slug: string; title: string; price_eur: number | null; country: string; location_name: string; image_urls: string[] };
+type Home = { slug: string; title: string; title_es: string; price_eur: number; country: string; img: string };
 
-const COUNTRY_ES: Record<string, string> = { Italy: "Italia", Spain: "España", Denmark: "Dinamarca", "United Kingdom": "Reino Unido", Bulgaria: "Bulgaria", France: "Francia", Portugal: "Portugal", Greece: "Grecia", Croatia: "Croacia", Japan: "Japón", Sweden: "Suecia", Germany: "Alemania", "United States": "Estados Unidos", Indonesia: "Indonesia", Thailand: "Tailandia", Mexico: "México", Georgia: "Georgia", Hungary: "Hungría", Romania: "Rumanía" };
+const COUNTRY_ES: Record<string, string> = { Italy: "Italia", Spain: "España", Sweden: "Suecia", Scandinavia: "Escandinavia", Bulgaria: "Bulgaria", Japan: "Japón", Mexico: "México" };
+
+// Selección a mano (6-oct-2026): solo casas cuya primera foto es bonita (mar, lago, piscina, vistas).
+// Nada de fachadas a pie de calle ni interiores oscuros. Para añadir una, mira antes la foto.
+const CURATED: Home[] = [
+  { slug: "lake-como-peglio-85000", img: "/finds/lake-como-peglio-85000-0.webp", country: "Italy", price_eur: 85000, title: "2-bedroom flat with a Lake Como view terrace", title_es: "Piso de 2 dormitorios con terraza sobre el lago de Como" },
+  { slug: "acquappesa-sea-view-39000", img: "/finds/acquappesa-sea-view-39000.webp", country: "Italy", price_eur: 39000, title: "Sea-view terrace in Acquappesa, Calabria", title_es: "Terraza con vistas al mar en Acquappesa, Calabria" },
+  { slug: "Dc6Y4UKDLyc", img: "/finds/Dc6Y4UKDLyc-1.webp", country: "Italy", price_eur: 24000, title: "Stone house with a swimming pool in a Tuscan village", title_es: "Casa de piedra con piscina en un pueblo de la Toscana" },
+  { slug: "DclJGYkDf8l", img: "/finds/DclJGYkDf8l-1.webp", country: "Italy", price_eur: 45000, title: "Stone house in a medieval Tuscan village", title_es: "Casa de piedra en un pueblo medieval de la Toscana" },
+  { slug: "Dc82VcSjAIe", img: "/finds/Dc82VcSjAIe-1.webp", country: "Italy", price_eur: 45000, title: "2-bed house 10 minutes from the lake", title_es: "Casa de 2 dormitorios a 10 minutos del lago" },
+  { slug: "DcjBmxJjKHY", img: "/finds/DcjBmxJjKHY-1.webp", country: "Italy", price_eur: 38000, title: "1-bed house 11 minutes from Lake Como", title_es: "Casa de 1 dormitorio a 11 minutos del lago de Como" },
+  { slug: "DcyzSIdjOz6", img: "/finds/DcyzSIdjOz6-1.webp", country: "Italy", price_eur: 45000, title: "Sea-view studio five minutes from the beach", title_es: "Estudio con vistas al mar a cinco minutos de la playa" },
+  { slug: "DcdKWJrleVQ", img: "/finds/DcdKWJrleVQ-1.webp", country: "Italy", price_eur: 80000, title: "Historic hilltop home with terraces and valley views", title_es: "Casa histórica en lo alto, con terrazas y vistas al valle" },
+  { slug: "bg-byala-58k-fbw62u", img: "/finds/bg-byala-58k-fbw62u-0.webp", country: "Bulgaria", price_eur: 58900, title: "Sea-view apartment with pool on the Black Sea coast", title_es: "Apartamento con piscina y vistas al mar Negro" },
+  { slug: "mx-mazatlan-97k-889034", img: "/finds/mx-mazatlan-97k-889034-0.webp", country: "Mexico", price_eur: 97100, title: "2-bed apartment with pool in Mazatlán", title_es: "Apartamento de 2 dormitorios con piscina en Mazatlán" },
+  { slug: "es-roses-97k-57061", img: "/finds/es-roses-97k-57061-0.webp", country: "Spain", price_eur: 97000, title: "Flat with sea views and pool in Roses", title_es: "Piso con vistas al mar y piscina en Roses" },
+  { slug: "DccwxoxINB2", img: "/finds/DccwxoxINB2-1.webp", country: "Sweden", price_eur: 72000, title: "Lakefront cottage with own jetty and sauna", title_es: "Cabaña junto al lago con embarcadero y sauna propios" },
+  { slug: "DbQ_FfViI4l", img: "/finds/DbQ_FfViI4l-1.webp", country: "Sweden", price_eur: 75440, title: "1917 forest cottage near a swimming lake", title_es: "Casita de 1917 en el bosque, cerca de un lago para bañarse" },
+  { slug: "Da7vZIFDIuo", img: "/finds/Da7vZIFDIuo-1.webp", country: "Japan", price_eur: 54280, title: "Hillside house with sea views on the Kyoto coast", title_es: "Casa tradicional con vistas al mar en la costa de Kioto" },
+  { slug: "Db59YYrjN5h", img: "/finds/Db59YYrjN5h-1.webp", country: "Japan", price_eur: 57040, title: "Renovated island house with huge sea views", title_es: "Casa reformada en una isla con vistas enormes al mar" },
+  { slug: "DcEQh3AjBbN", img: "/finds/DcEQh3AjBbN-1.webp", country: "Japan", price_eur: 56120, title: "Wooden house with a private beachfront", title_es: "Casa de madera con salida a una playa privada" },
+  { slug: "Dcky5gADEHo", img: "/finds/Dcky5gADEHo-1.webp", country: "Scandinavia", price_eur: 87400, title: "1930s villa with a guest house, surrounded by nature", title_es: "Villa de los años 30 con casa de invitados, rodeada de naturaleza" },
+  { slug: "DdTIMhiioFc", img: "/finds/DdTIMhiioFc-1.webp", country: "Scandinavia", price_eur: 56120, title: "Classic red house with four bedrooms", title_es: "Clásica casa roja con cuatro dormitorios" },
+];
 
 let memo: { rows: Home[]; total: number } | null = null;
 
 async function loadHomes(): Promise<{ rows: Home[]; total: number }> {
   if (memo) return memo;
-  const body = (p: Record<string, unknown>) => JSON.stringify({ p: { limit: 12, offset: 0, scope: "all", sort: "top", ...p } });
   const H = { apikey: RH_ANON, Authorization: `Bearer ${RH_ANON}`, "Content-Type": "application/json" };
-  const [beach, all] = await Promise.all([
-    fetch(RH_API, { method: "POST", headers: H, body: body({ category: "beach" }) }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
-    fetch(RH_API, { method: "POST", headers: H, body: body({ limit: 1 }) }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
-  ]);
-  const rows: Home[] = (beach?.rows || []).filter((h: Home) => h.price_eur && h.image_urls?.[0]);
+  const all = await fetch(RH_API, { method: "POST", headers: H, body: JSON.stringify({ p: { limit: 1, offset: 0, scope: "all", sort: "top" } }) })
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null);
   // variedad: como mucho una casa por país, y que cambie en cada visita
   const seen = new Set<string>();
-  const pick = rows.sort(() => Math.random() - 0.5).filter((h) => (seen.has(h.country) ? false : (seen.add(h.country), true)));
+  const pick = [...CURATED].sort(() => Math.random() - 0.5).filter((h) => (seen.has(h.country) ? false : (seen.add(h.country), true)));
   memo = { rows: pick, total: Number(all?.total) || 0 };
   return memo;
 }
@@ -62,8 +82,8 @@ export default function RealHomes({ lang, medium, count = 3, compact = false }: 
           <h2 className="jb-rh-title">{es ? "Con un trabajo remoto, podrías vivir aquí." : "With a remote job, you could live here."}</h2>
           <p className="jb-rh-sub">
             {es
-              ? `Casas reales de menos de 100.000 €, votadas por la comunidad de RealHunt${data?.total ? ` (${data.total.toLocaleString("es-ES")} en total)` : ""}.`
-              : `Real homes under €100k, voted by the RealHunt community${data?.total ? ` (${data.total.toLocaleString("en-GB")} in total)` : ""}.`}
+              ? `Casas reales de menos de 100.000 €, elegidas de la comunidad de RealHunt${data?.total ? ` (${data.total.toLocaleString("es-ES")} en total)` : ""}.`
+              : `Real homes under €100k, hand-picked from the RealHunt community${data?.total ? ` (${data.total.toLocaleString("en-GB")} in total)` : ""}.`}
           </p>
         </div>
         <a className="jb-rh-all" href={link("/", `${medium}_all`, lang)} target="_blank" rel="noopener" onClick={() => track("rh_bridge_click", { medium, target: "all" })}>
@@ -84,11 +104,11 @@ export default function RealHomes({ lang, medium, count = 3, compact = false }: 
                 onClick={() => track("rh_bridge_click", { medium, target: "home", slug: h.slug })}
               >
                 <span className="jb-rh-photo">
-                  <img src={img(h.image_urls[0])} alt={h.title} loading={i < 2 ? "eager" : "lazy"} decoding="async" />
-                  <span className="jb-rh-price">{money(h.price_eur || 0, lang)}</span>
+                  <img src={img(h.img)} alt={es ? h.title_es : h.title} loading={i < 2 ? "eager" : "lazy"} decoding="async" />
+                  <span className="jb-rh-price">{money(h.price_eur, lang)}</span>
                 </span>
                 <span className="jb-rh-place">{es ? COUNTRY_ES[h.country] || h.country : h.country}</span>
-                <span className="jb-rh-name">{h.title}</span>
+                <span className="jb-rh-name">{es ? h.title_es : h.title}</span>
               </a>
             ))}
       </div>
