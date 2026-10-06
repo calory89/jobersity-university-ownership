@@ -199,3 +199,62 @@ export async function firstMatches(id: string): Promise<{ title: string; company
     return [];
   }
 }
+
+// ---- v12: eventos, buscador público, herramientas de IA ----
+
+// Registro de eventos del embudo (no bloquea nunca)
+export function track(name: string, props?: Record<string, unknown>, id: string = leadId()): void {
+  try {
+    fetch(`${SB_URL}/rest/v1/rpc/jb_track`, {
+      method: "POST",
+      headers: { ...H, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_id: id, p_name: name, p_props: props ?? null }),
+      keepalive: true,
+    }).catch(() => null);
+  } catch {
+    /* nada */
+  }
+}
+
+export type PubJob = { id: number; title: string; company: string; location: string; remote: boolean; posted_at: string | null; source: string; salary: string | null; score: number };
+
+async function call<T>(fn: string, body: Record<string, unknown>): Promise<T | null> {
+  try {
+    const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, { method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    return r.ok ? ((await r.json()) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+// Ofertas reales para un puesto y un sitio (sin registro)
+export async function searchJobs(q: string, where: string, limit = 8): Promise<PubJob[]> {
+  return (await call<PubJob[]>("jb_search_jobs", { p_q: q, p_where: where, p_limit: limit })) || [];
+}
+
+export type JobDetail = { id: number; title: string; company: string; location: string; remote: boolean; posted_at: string | null; salary: string | null; job_type: string | null; category: string | null; lang: string | null; url: string; source: string; description: string };
+export async function jobPublic(id: number): Promise<JobDetail | null> {
+  return call<JobDetail>("jb_job_public", { p_id: id });
+}
+
+export type AiKind = "prep" | "negotiate" | "linkedin" | "followup" | "tailor" | "score";
+export type AiDoc = { id?: number; status?: "pending" | "done" | "error"; content?: unknown; error?: string };
+
+// Pide un documento a la IA y espera a que esté listo (la IA tarda 10-30 s)
+export async function aiTool(lead: string, kind: AiKind, match: number | null, refresh = false, onTick?: () => void): Promise<AiDoc> {
+  const first = await call<AiDoc>("jb_ai_ask", { p_id: lead, p_kind: kind, p_match: match, p_refresh: refresh });
+  if (!first) return { error: "net" };
+  if (first.error || first.status !== "pending" || !first.id) return first;
+  for (let i = 0; i < 60; i++) {
+    await new Promise((r) => setTimeout(r, 2500));
+    onTick?.();
+    const d = await call<AiDoc>("jb_ai_get", { p_id: lead, p_doc: first.id });
+    if (d && d.status !== "pending") return d;
+  }
+  return { error: "timeout" };
+}
+
+// Puesto + ciudad <-> slug de las páginas SEO (/empleo/marketing-en-madrid)
+export function slugify(s: string): string {
+  return s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}

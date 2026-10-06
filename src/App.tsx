@@ -7,6 +7,9 @@ const Legal = lazy(() => import("./pages/Legal"));
 const Admin = lazy(() => import("./pages/Admin"));
 const Panel = lazy(() => import("./pages/Panel"));
 const NotFound = lazy(() => import("./pages/NotFound"));
+const JobsIndex = lazy(() => import("./pages/Jobs").then((m) => ({ default: m.JobsIndex })));
+const JobSearchPage = lazy(() => import("./pages/Jobs").then((m) => ({ default: m.JobSearchPage })));
+const JobDetailPage = lazy(() => import("./pages/Jobs").then((m) => ({ default: m.JobDetailPage })));
 
 // El WordPress antiguo del bootcamp vive en bootcamp.jobersity.com (servidor Raiola)
 const BOOTCAMP_URL = "https://bootcamp.jobersity.com/";
@@ -29,6 +32,11 @@ const App = () => (
           <Route path="/terms" element={<Legal doc="terms" />} />
           <Route path="/admin" element={<Admin />} />
           <Route path="/panel/:id" element={<Panel />} />
+          <Route path="/empleos" element={<JobsIndex lang="es" />} />
+          <Route path="/jobs" element={<JobsIndex lang="en" />} />
+          <Route path="/empleo/:slug" element={<JobSearchPage lang="es" />} />
+          <Route path="/jobs/:slug" element={<JobSearchPage lang="en" />} />
+          <Route path="/oferta/:id" element={<JobDetailPage />} />
           <Route path="/bootcamp/*" element={<Bootcamp />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />

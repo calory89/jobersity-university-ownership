@@ -1,0 +1,114 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { searchJobs, PubJob, track, slugify } from "@/lib/jb";
+import type { Lang } from "@/lib/i18n";
+
+const RED = "#E8192C";
+const INK = "#111827";
+const MUTED = "#6B7280";
+const LINE = "#ECECEC";
+const SOFT = "#FFF4F4";
+
+const POPULAR: Record<Lang, string[]> = {
+  es: ["Marketing", "Ventas", "Desarrollador", "Atención al cliente", "Camarero", "Diseñador", "Administrativo", "Data"],
+  en: ["Marketing", "Sales", "Software engineer", "Customer support", "Designer", "Product manager", "Data analyst", "Recruiter"],
+};
+
+export function ago(iso: string | null, lang: Lang): string {
+  if (!iso) return "";
+  const d = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+  if (lang === "es") return d <= 0 ? "hoy" : d === 1 ? "hace 1 día" : `hace ${d} días`;
+  return d <= 0 ? "today" : d === 1 ? "1 day ago" : `${d} days ago`;
+}
+
+export function JobRow({ j, lang }: { j: PubJob; lang: Lang }) {
+  const inner = (
+    <>
+      <div className="flex items-start justify-between gap-3">
+        <b className="min-w-0 text-[15px] leading-snug">{j.title}</b>
+        <span className="whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-bold" style={{ background: SOFT, color: RED }}>{j.score}%</span>
+      </div>
+      <p className="mt-0.5 text-sm" style={{ color: MUTED }}>
+        {[j.company, j.location, j.remote ? (lang === "es" ? "Remoto" : "Remote") : "", ago(j.posted_at, lang)].filter(Boolean).join(" · ")}
+        {j.salary ? ` · 💶 ${j.salary}` : ""}
+        {j.source === "adzuna" ? " · Jobs by Adzuna" : ""}
+      </p>
+    </>
+  );
+  return j.source !== "adzuna" ? (
+    <Link to={`/oferta/${j.id}`} className="block rounded-xl border bg-white p-3.5 transition hover:border-gray-400" style={{ borderColor: LINE }}>
+      {inner}
+    </Link>
+  ) : (
+    <div className="rounded-xl border bg-white p-3.5" style={{ borderColor: LINE }}>{inner}</div>
+  );
+}
+
+export default function DemoSearch({ lang, defaultWhere, onStart }: { lang: Lang; defaultWhere: string; onStart: (role: string) => void }) {
+  const es = lang === "es";
+  const [q, setQ] = useState("");
+  const [where, setWhere] = useState(defaultWhere);
+  const [res, setRes] = useState<PubJob[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [last, setLast] = useState({ q: "", where: "" });
+
+  async function go(role = q) {
+    const r = role.trim();
+    if (r.length < 2) return;
+    setQ(r);
+    setBusy(true);
+    const out = await searchJobs(r, where, 6);
+    setRes(out);
+    setLast({ q: r, where });
+    setBusy(false);
+    track("demo_search", { q: r.slice(0, 60), where: where.slice(0, 40), n: out.length });
+  }
+
+  return (
+    <section id="prueba" className="scroll-mt-20 border-y px-4 py-14 md:px-6 md:py-16" style={{ borderColor: LINE, background: "#FAFAFA" }}>
+      <div className="mx-auto max-w-3xl">
+        <p className="text-xs font-extrabold uppercase tracking-widest" style={{ color: RED }}>{es ? "Pruébalo sin registrarte" : "Try it without signing up"}</p>
+        <h2 className="mt-2 text-3xl font-extrabold tracking-tight md:text-[40px]">{es ? "Mira las ofertas que tu agente encontraría hoy" : "See the jobs your agent would find today"}</h2>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            go();
+          }}
+          className="mt-6 flex flex-col gap-2 sm:flex-row"
+        >
+          <label className="sr-only" htmlFor="demo-q">{es ? "Puesto" : "Role"}</label>
+          <input id="demo-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder={es ? "Puesto: marketing, ventas, enfermería…" : "Role: marketing, sales, nursing…"} className="min-w-0 flex-[2] rounded-xl border bg-white px-4 py-3.5 text-[16px] outline-none focus:border-[#E8192C]" style={{ borderColor: LINE }} />
+          <label className="sr-only" htmlFor="demo-w">{es ? "Dónde" : "Where"}</label>
+          <input id="demo-w" value={where} onChange={(e) => setWhere(e.target.value)} placeholder={es ? "Ciudad o «remoto»" : "City or “remote”"} className="min-w-0 flex-1 rounded-xl border bg-white px-4 py-3.5 text-[16px] outline-none focus:border-[#E8192C]" style={{ borderColor: LINE }} />
+          <button disabled={busy} className="rounded-xl px-6 py-3.5 font-bold text-white disabled:opacity-60" style={{ background: INK }}>{busy ? "…" : es ? "Ver ofertas" : "Show jobs"}</button>
+        </form>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {POPULAR[lang].map((p) => (
+            <button key={p} type="button" onClick={() => go(p)} className="rounded-full border bg-white px-3 py-1.5 text-sm font-semibold hover:border-gray-400" style={{ borderColor: LINE }}>{p}</button>
+          ))}
+        </div>
+
+        {res && (
+          <div className="mt-6" aria-live="polite">
+            {res.length ? (
+              <>
+                <div className="space-y-2">{res.map((j) => <JobRow key={j.id} j={j} lang={lang} />)}</div>
+                <div className="mt-5 flex flex-col items-start gap-3 rounded-2xl p-5 text-white sm:flex-row sm:items-center sm:justify-between" style={{ background: RED }}>
+                  <p className="font-extrabold">{es ? "¿Quieres que tu agente aplique a estas y a las nuevas de cada día?" : "Want your agent to apply to these and to every new one?"}</p>
+                  <button onClick={() => onStart(last.q)} className="whitespace-nowrap rounded-xl bg-white px-5 py-3 font-bold" style={{ color: RED }}>{es ? "Sí, sube mi CV →" : "Yes, upload my CV →"}</button>
+                </div>
+                <Link to={`/empleo/${slugify(last.q)}${last.where.trim() ? `-en-${slugify(last.where)}` : ""}`} className="mt-3 inline-block text-sm font-bold underline" style={{ color: MUTED }}>
+                  {es ? "Ver todas las ofertas de esta búsqueda" : "See all jobs for this search"}
+                </Link>
+              </>
+            ) : (
+              <p className="rounded-xl border bg-white p-4 text-sm" style={{ borderColor: LINE, color: MUTED }}>
+                {es ? "Hoy no hay ofertas con esas palabras ahí. Prueba otra ciudad o «remoto», o sube tu CV y tu agente te avisará cuando salgan." : "No jobs with those words there today. Try another city or “remote”, or upload your CV and your agent will tell you when they appear."}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

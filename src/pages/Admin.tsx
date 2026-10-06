@@ -172,7 +172,7 @@ export default function Admin() {
 }
 
 function Dashboard({ session, onOut }: { session: Session; onOut: () => void }) {
-  const [tab, setTab] = useState<"resumen" | "usuarios" | "aplicaciones">("resumen");
+  const [tab, setTab] = useState<"resumen" | "usuarios" | "aplicaciones" | "embudo">("resumen");
   const [stats, setStats] = useState<Stats | null>(null);
   const [leads, setLeads] = useState<Lead[]>([]);
   const [q, setQ] = useState("");
@@ -245,7 +245,7 @@ function Dashboard({ session, onOut }: { session: Session; onOut: () => void }) 
             <span className="hidden sm:inline">Jobersity · Admin</span>
           </div>
           <div className="flex items-center gap-1 rounded-xl p-1" style={{ background: "#F3F4F6" }}>
-            {(["resumen", "usuarios", "aplicaciones"] as const).map((t) => (
+            {(["resumen", "embudo", "usuarios", "aplicaciones"] as const).map((t) => (
               <button key={t} onClick={() => setTab(t)} className="rounded-lg px-3 py-1.5 text-sm font-bold capitalize" style={tab === t ? { background: "#fff", boxShadow: "0 1px 2px rgba(0,0,0,.08)" } : { color: MUTED }}>
                 {t}
               </button>
@@ -261,6 +261,7 @@ function Dashboard({ session, onOut }: { session: Session; onOut: () => void }) 
       <main className="mx-auto max-w-7xl px-4 py-6">
         {tab === "resumen" && stats && <Resumen stats={stats} call={call} onDone={(m) => { setToast(m); load(); }} />}
         {tab === "aplicaciones" && <ApplyQueue call={call} onDone={setToast} />}
+        {tab === "embudo" && <Funnel call={call} onDone={setToast} />}
         {tab === "usuarios" && (
           <div>
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
@@ -344,6 +345,43 @@ type AppItem = {
 };
 const AQ_LABEL: Record<string, string> = { queued: "IA preparando", ready: "Lista para enviar", error: "Error IA", applied: "Aplicada", skipped: "Descartada" };
 const AQ_Q: Record<string, string> = { why_company: "¿Por qué esta empresa?", why_you: "¿Por qué tú?", notice_period: "Preaviso", salary_expectation: "Salario", work_authorization: "Permiso de trabajo" };
+
+type FunnelDay = { day: string; visits: number; demo: number; cv: number; email: number; done: number; pro_click: number; panel: number; ai_tool: number; seo: number };
+const FUNNEL_COLS: [keyof FunnelDay, string][] = [["visits", "Visitas portada"], ["demo", "Usan el buscador"], ["seo", "Vistas SEO"], ["cv", "Suben CV/LinkedIn"], ["email", "Dejan email"], ["done", "Alta completa"], ["pro_click", "Clic en Pro"], ["panel", "Abren panel"], ["ai_tool", "Usos de IA"]];
+
+// embudo diario: de visita a alta y a Pro (eventos propios, sin cookies de terceros)
+function Funnel({ call, onDone }: { call: Call; onDone: (m: string) => void }) {
+  const [d, setD] = useState<FunnelDay[] | null>(null);
+  const [days, setDays] = useState(14);
+  useEffect(() => { call<FunnelDay[]>("jb_admin_funnel", { p_days: days }).then(setD).catch((e) => onDone((e as Error).message)); }, [call, onDone, days]);
+  const tot = (k: keyof FunnelDay) => (d || []).reduce((a, x) => a + Number(x[k] || 0), 0);
+  const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)} %` : "—");
+  return (
+    <div>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-xl font-extrabold">Embudo</h2>
+        <select value={days} onChange={(e) => setDays(Number(e.target.value))} className="rounded-lg border bg-white px-2 py-1.5 text-sm font-semibold">
+          {[7, 14, 30, 60].map((n) => <option key={n} value={n}>Últimos {n} días</option>)}
+        </select>
+      </div>
+      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+        {[["Visita → CV", pct(tot("cv"), tot("visits"))], ["CV → email", pct(tot("email"), tot("cv"))], ["Email → alta", pct(tot("done"), tot("email"))], ["Alta → clic Pro", pct(tot("pro_click"), tot("done"))]].map(([k, v]) => (
+          <div key={k} className="rounded-2xl border bg-white p-4"><div className="text-2xl font-extrabold tabular-nums">{v}</div><div className="text-xs font-bold uppercase" style={{ color: MUTED }}>{k}</div></div>
+        ))}
+      </div>
+      <div className="overflow-x-auto rounded-2xl border bg-white">
+        <table className="w-full text-sm tabular-nums">
+          <thead><tr className="border-b text-left" style={{ color: MUTED }}><th className="p-3">Día</th>{FUNNEL_COLS.map(([, l]) => <th key={l} className="p-3 text-right">{l}</th>)}</tr></thead>
+          <tbody>
+            <tr className="border-b font-extrabold"><td className="p-3">Total</td>{FUNNEL_COLS.map(([k]) => <td key={k} className="p-3 text-right">{tot(k)}</td>)}</tr>
+            {(d || []).map((x) => (<tr key={x.day} className="border-b last:border-0"><td className="p-3">{x.day}</td>{FUNNEL_COLS.map(([k]) => <td key={k} className="p-3 text-right">{x[k]}</td>)}</tr>))}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-3 text-xs" style={{ color: MUTED }}>Se mide desde el 6-oct-2026. Los usos de IA son el asistente del panel (entrevista, CV, LinkedIn, seguimiento, sueldo, nota del perfil).</p>
+    </div>
+  );
+}
 
 // cola de candidaturas: la IA prepara carta + respuestas, una persona la envía en la web de la empresa
 function ApplyQueue({ call, onDone }: { call: Call; onDone: (m: string) => void }) {

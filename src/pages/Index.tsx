@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { saveLeadSafe, uploadCv, utm, leadCount, flushPending, leadId, queueCvForAi, publicStats, firstMatches } from "@/lib/jb";
+import { saveLeadSafe, uploadCv, utm, leadCount, flushPending, leadId, queueCvForAi, publicStats, firstMatches, track } from "@/lib/jb";
+import DemoSearch from "@/components/DemoSearch";
 import { WISE_PRO_URL } from "@/lib/auth";
 import { T, Lang, detectCountry, detectLang, emailSuggestion, DIAL, CITIES } from "@/lib/i18n";
 import CitySearch, { LANGS } from "@/components/CitySearch";
@@ -56,7 +57,15 @@ export default function Index({ forced }: { forced?: Lang }) {
   const [waGiven, setWaGiven] = useState(Boolean(saved.waGiven));
   const [mode, setMode] = useState<Mode>((saved.mode as Mode) || "");
   const [cities, setCities] = useState((saved.cities as string) || "");
-  const [role, setRole] = useState((saved.role as string) || "");
+  const [role, setRole] = useState(() => {
+    try {
+      const r = new URLSearchParams(window.location.search).get("role");
+      if (r) return r.slice(0, 80);
+    } catch {
+      /* nada */
+    }
+    return (saved.role as string) || "";
+  });
   const [seniority, setSeniority] = useState((saved.seniority as string) || "");
   const [langs, setLangs] = useState<string[]>(() => (Array.isArray(saved.langs) ? (saved.langs as string[]) : lang === "en" ? ["en"] : ["es", "en"]));
   const [cityCc, setCityCc] = useState((saved.cityCc as string) || "");
@@ -89,6 +98,8 @@ export default function Index({ forced }: { forced?: Lang }) {
     leadCount().then(setCount);
     publicStats().then(setStats);
     flushPending();
+    track("view_home", { ref: utm().ref, src: utm().utm_source });
+    if (window.location.hash === "#empezar") setTimeout(() => document.getElementById("empezar")?.scrollIntoView({ block: "center" }), 300);
   }, []);
 
   // guardar progreso para retomar
@@ -156,6 +167,7 @@ export default function Index({ forced }: { forced?: Lang }) {
     if (f.size > 10 * 1024 * 1024) return setErr(t.err_size);
     setFileName(f.name);
     setStep("scan");
+    track("cv_upload", { ext: f.name.split(".").pop() });
     const path = await uploadCv(f);
     await saveLeadSafe({ ...meta(), source: "cv", cv_filename: f.name, cv_path: path ?? undefined, last_step: "cv" });
     queueCvForAi(f);
@@ -168,6 +180,7 @@ export default function Index({ forced }: { forced?: Lang }) {
     const url = v.startsWith("http") ? v : `https://${v.replace(/^\/+/, "")}`;
     setLinkedin(url);
     setStep("scan");
+    track("linkedin");
     saveLeadSafe({ ...meta(), source: "linkedin", linkedin_url: url, last_step: "linkedin" });
   }
 
@@ -177,6 +190,7 @@ export default function Index({ forced }: { forced?: Lang }) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) return setErr(t.err_email);
     setBusy(true);
     await saveLeadSafe({ email: v, consent: true, last_step: "email" });
+    track("step_email");
     setBusy(false);
     setStep("whatsapp");
   }
@@ -205,6 +219,7 @@ export default function Index({ forced }: { forced?: Lang }) {
     setBusy(true);
     await saveLeadSafe({ target_role: role.trim() || undefined, seniority: seniority || undefined, languages: langs, plan, apply_consent: true, last_step: "done" });
     setBusy(false);
+    track("signup_done", { plan, mode, role: role.trim().slice(0, 60) });
     setStep("done");
   }
 
@@ -216,6 +231,7 @@ export default function Index({ forced }: { forced?: Lang }) {
 
   function payPro() {
     setProAsked(true);
+    track("pro_click", { from: "home" });
     saveLeadSafe({ plan: "pro_interest", pro_clicked: true });
     window.open(WISE_PRO_URL, "_blank", "noopener");
   }
@@ -421,6 +437,9 @@ export default function Index({ forced }: { forced?: Lang }) {
                       ? "Consejo: en LinkedIn pulsa Más → Guardar en PDF y súbelo arriba. Así la IA lee todo tu perfil."
                       : "Tip: on LinkedIn tap More → Save to PDF and upload it above. That way our AI reads your whole profile."}
                   </p>
+                  <a href="#prueba" className="mt-3 inline-block text-sm font-bold underline" style={{ color: INK }}>
+                    {lang === "es" ? "¿Solo quieres mirar? Mira tus ofertas sin registrarte ↓" : "Just looking? See your jobs without signing up ↓"}
+                  </a>
                 </div>
               )}
 
@@ -627,6 +646,16 @@ export default function Index({ forced }: { forced?: Lang }) {
         </div>
       </section>
 
+      <DemoSearch
+        lang={lang}
+        defaultWhere={(CITIES[country] || [])[0] || (lang === "es" ? "remoto" : "remote")}
+        onStart={(r) => {
+          if (r) setRole(r);
+          setStep("start");
+          document.getElementById("empezar")?.scrollIntoView({ behavior: "smooth", block: "center" });
+        }}
+      />
+
       {/* CÓMO FUNCIONA */}
       <section id="como" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-16 md:px-6 md:py-20">
         <h2 className="text-3xl font-extrabold tracking-tight md:text-[44px]">{t.how_t}</h2>
@@ -692,6 +721,43 @@ export default function Index({ forced }: { forced?: Lang }) {
         </div>
       </section>
 
+      {/* GARANTÍA */}
+      <section id="garantia" className="mx-auto max-w-5xl scroll-mt-20 px-4 pt-16 md:px-6 md:pt-20">
+        <div className="grid gap-6 rounded-3xl border p-6 md:grid-cols-[1fr_1.3fr] md:p-10" style={{ borderColor: LINE }}>
+          <div>
+            <p className="text-5xl" aria-hidden>🛡️</p>
+            <h2 className="mt-3 text-3xl font-extrabold tracking-tight">{lang === "es" ? "La garantía, sin letra pequeña" : "The guarantee, no small print"}</h2>
+            <p className="mt-2" style={{ color: MUTED }}>
+              {lang === "es" ? "Si en un mes de Pro no consigues ninguna entrevista, te devolvemos ese mes entero." : "If you don't get a single interview in a month of Pro, we refund that whole month."}
+            </p>
+          </div>
+          <ol className="space-y-3">
+            {(lang === "es"
+              ? [
+                  ["Sube tu CV", "La IA tiene que poder leer tu perfil para elegir bien las ofertas."],
+                  ["Deja activadas las candidaturas", "Si las pausas durante el mes, ese mes no cuenta."],
+                  ["Marca tus entrevistas en el panel", "Cuenta cualquier llamada o entrevista con una empresa a la que hayas aplicado con nosotros."],
+                  ["¿0 entrevistas al acabar el mes?", "Escríbenos a hello@jobersity.com y te devolvemos ese mes. Sin preguntas."],
+                ]
+              : [
+                  ["Upload your CV", "Our AI needs to read your profile to pick the right jobs."],
+                  ["Keep applications switched on", "If you pause them during the month, that month doesn't count."],
+                  ["Mark your interviews in your dashboard", "Any call or interview with a company you applied to through us counts."],
+                  ["0 interviews at the end of the month?", "Email hello@jobersity.com and we refund that month. No questions asked."],
+                ]
+            ).map(([h, d], i) => (
+              <li key={h} className="flex gap-3">
+                <span className="flex h-7 w-7 flex-none items-center justify-center rounded-full text-sm font-extrabold text-white" style={{ background: RED }}>{i + 1}</span>
+                <div>
+                  <p className="font-bold">{h}</p>
+                  <p className="text-sm" style={{ color: MUTED }}>{d}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
       {/* FAQ */}
       <section id="faq" className="mx-auto max-w-3xl scroll-mt-20 px-4 py-16 md:px-6 md:py-20">
         <h2 className="text-3xl font-extrabold tracking-tight md:text-[44px]">{t.faq_t}</h2>
@@ -723,6 +789,7 @@ export default function Index({ forced }: { forced?: Lang }) {
             <a href="mailto:hello@jobersity.com" className="hover:text-black">hello@jobersity.com</a>
             <Link to="/privacy" className="hover:text-black">{t.privacy}</Link>
             <Link to="/terms" className="hover:text-black">{t.terms}</Link>
+            <Link to="/empleos" className="hover:text-black">{lang === "es" ? "Ofertas de empleo" : "Jobs"}</Link>
           </div>
           <div className="flex items-center gap-3">
             {LangSwitch}
