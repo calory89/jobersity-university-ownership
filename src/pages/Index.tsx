@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { saveLeadSafe, uploadCv, utm, leadCount, flushPending, leadId, queueCvForAi, publicStats, firstMatches, track } from "@/lib/jb";
 import DemoSearch from "@/components/DemoSearch";
+import RealHomes from "@/components/RealHomes";
 import { WISE_PRO_URL } from "@/lib/auth";
 import { T, Lang, detectCountry, detectLang, emailSuggestion, DIAL, CITIES } from "@/lib/i18n";
 import CitySearch, { LANGS } from "@/components/CitySearch";
@@ -55,7 +56,15 @@ export default function Index({ forced }: { forced?: Lang }) {
   const [email, setEmail] = useState((saved.email as string) || "");
   const [wa, setWa] = useState((saved.wa as string) || `${DIAL[country] || "+34"} `);
   const [waGiven, setWaGiven] = useState(Boolean(saved.waGiven));
-  const [mode, setMode] = useState<Mode>((saved.mode as Mode) || "");
+  const [mode, setMode] = useState<Mode>(() => {
+    try {
+      const m = new URLSearchParams(window.location.search).get("mode");
+      if (m === "remote" || m === "cities" || m === "both") return m;
+    } catch {
+      /* nada */
+    }
+    return (saved.mode as Mode) || "";
+  });
   const [cities, setCities] = useState((saved.cities as string) || "");
   const [role, setRole] = useState(() => {
     try {
@@ -726,6 +735,10 @@ export default function Index({ forced }: { forced?: Lang }) {
           </div>
         </div>
       </section>
+
+      <div className="mx-auto max-w-6xl px-4 md:px-6">
+        <RealHomes lang={lang} medium="landing" />
+      </div>
 
       {/* GARANTÍA */}
       <section id="garantia" className="mx-auto max-w-5xl scroll-mt-20 px-4 pt-16 md:px-6 md:pt-20">

@@ -5,6 +5,7 @@ import { detectCountry, detectLang, Lang } from "@/lib/i18n";
 import CitySearch, { LANGS } from "@/components/CitySearch";
 import { queueCvForAi, uploadCv, track } from "@/lib/jb";
 import { AiToolsBox, ProfileScore } from "@/components/AiTools";
+import RealHomes from "@/components/RealHomes";
 
 const RED = "#E8192C";
 const INK = "#111827";
@@ -555,6 +556,8 @@ export default function Panel() {
             )}
           </>
         )}
+
+        {(lead.work_mode === "remote" || lead.work_mode === "both") && <RealHomes lang={lang} medium="panel" compact />}
 
         {!lead.paid ? (
           <div className="mt-8 flex flex-col items-start justify-between gap-3 rounded-2xl p-5 text-white md:flex-row md:items-center" style={{ background: RED }}>

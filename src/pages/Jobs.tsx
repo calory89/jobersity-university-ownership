@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { searchJobs, jobPublic, PubJob, JobDetail, track, slugify } from "@/lib/jb";
 import { SEO_PAGES, SeoPage } from "@/lib/seo-pages";
 import { JobRow, ago } from "@/components/DemoSearch";
+import RealHomes from "@/components/RealHomes";
 import type { Lang } from "@/lib/i18n";
 
 const RED = "#E8192C";
@@ -246,6 +247,7 @@ export function JobSearchPage({ lang }: { lang: Lang }) {
           </p>
         )}
       </div>
+      {/^(remoto|remote)$/i.test(page.w.trim()) && <RealHomes lang={lang} medium="seo" />}
       {related.length > 0 && (
         <div className="mt-10">
           <h2 className="font-extrabold">{es ? "Búsquedas relacionadas" : "Related searches"}</h2>
