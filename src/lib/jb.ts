@@ -237,12 +237,12 @@ export async function jobPublic(id: number): Promise<JobDetail | null> {
   return call<JobDetail>("jb_job_public", { p_id: id });
 }
 
-export type AiKind = "prep" | "negotiate" | "linkedin" | "followup" | "tailor" | "score";
+export type AiKind = "prep" | "negotiate" | "linkedin" | "followup" | "tailor" | "score" | "answer";
 export type AiDoc = { id?: number; status?: "pending" | "done" | "error"; content?: unknown; error?: string };
 
 // Pide un documento a la IA y espera a que esté listo (la IA tarda 10-30 s)
-export async function aiTool(lead: string, kind: AiKind, match: number | null, refresh = false, onTick?: () => void): Promise<AiDoc> {
-  const first = await call<AiDoc>("jb_ai_ask", { p_id: lead, p_kind: kind, p_match: match, p_refresh: refresh });
+export async function aiTool(lead: string, kind: AiKind, match: number | null, refresh = false, onTick?: () => void, extra?: Record<string, string>): Promise<AiDoc> {
+  const first = await call<AiDoc>("jb_ai_ask", { p_id: lead, p_kind: kind, p_match: match, p_refresh: refresh, p_extra: extra ?? null });
   if (!first) return { error: "net" };
   if (first.error || first.status !== "pending" || !first.id) return first;
   for (let i = 0; i < 60; i++) {
@@ -257,4 +257,13 @@ export async function aiTool(lead: string, kind: AiKind, match: number | null, r
 // Puesto + ciudad <-> slug de las páginas SEO (/empleo/marketing-en-madrid)
 export function slugify(s: string): string {
   return s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+
+// /nota-cv: ¿ya ha leído la IA el CV?
+export async function profileReady(id: string): Promise<{ ready: boolean; pending: boolean; failed: boolean; headline?: string; roles?: string[] } | null> {
+  return call("jb_profile_ready", { p_id: id });
+}
+
+export async function b2bLead(p: Record<string, unknown>): Promise<boolean> {
+  return Boolean(await call<boolean>("jb_b2b_lead", { p: { ...p, utm: utm() } }));
 }

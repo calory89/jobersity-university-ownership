@@ -128,6 +128,24 @@ function splitCities(s: string) {
   return s.split(",").map((x) => x.trim()).filter(Boolean);
 }
 
+// Descarga un .ics para meter la entrevista en el calendario (Google, Outlook, Apple)
+function downloadIcs(m: M, when: string, lang: Lang) {
+  const start = new Date(when);
+  if (isNaN(start.getTime())) return;
+  const end = new Date(start.getTime() + 60 * 60000);
+  const f = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const esc = (x: string) => x.replace(/([,;\\])/g, "\\$1").replace(/\n/g, "\\n");
+  const title = lang === "es" ? `Entrevista: ${m.title} · ${m.company}` : `Interview: ${m.title} · ${m.company}`;
+  const desc = (lang === "es" ? "Prepárala con tu asistente en " : "Prep it with your assistant at ") + window.location.href + "\n" + m.url;
+  const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Jobersity//ES", "BEGIN:VEVENT", `UID:jb-${m.id}-${Date.now()}@jobersity.com`, `DTSTAMP:${f(new Date())}`, `DTSTART:${f(start)}`, `DTEND:${f(end)}`, `SUMMARY:${esc(title)}`, `DESCRIPTION:${esc(desc)}`, "BEGIN:VALARM", "TRIGGER:-PT2H", "ACTION:DISPLAY", `DESCRIPTION:${esc(title)}`, "END:VALARM", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));
+  a.download = "entrevista-jobersity.ics";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
 const ageDays = (m: M) => (m.posted_at ? Math.floor((Date.now() - new Date(m.posted_at).getTime()) / 86400000) : null);
 
 export default function Panel() {
@@ -151,6 +169,10 @@ export default function Panel() {
   const [note, setNote] = useState("");
   const [openTools, setOpenTools] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
+  const [when, setWhen] = useState<Record<number, string>>({});
+  const [delOpen, setDelOpen] = useState(false);
+  const [delEmail, setDelEmail] = useState("");
+  const [delErr, setDelErr] = useState("");
   const tracked = useRef(false);
 
   const load = useCallback(() => {
@@ -301,6 +323,15 @@ export default function Panel() {
             <summary className="cursor-pointer font-bold">✉️ {t.letter}{m.app.applied_at ? ` · ${t.sent_on} ${new Date(m.app.applied_at).toLocaleDateString(lang === "es" ? "es-ES" : "en-GB")}` : ""}</summary>
             <p className="mt-2 whitespace-pre-line leading-relaxed" style={{ color: "#374151" }}>{m.app.letter}</p>
           </details>
+        )}
+        {m.status === "interview" && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl p-3 text-sm" style={{ background: "#F0FDF4" }}>
+            <span className="font-bold">📅 {lang === "es" ? "¿Cuándo es?" : "When is it?"}</span>
+            <input type="datetime-local" value={when[m.id] || ""} onChange={(e) => setWhen({ ...when, [m.id]: e.target.value })} className="rounded-lg border bg-white px-2 py-1" style={{ borderColor: LINE }} aria-label="fecha" />
+            <button type="button" disabled={!when[m.id]} onClick={() => { downloadIcs(m, when[m.id], lang); track("ics", undefined, id); }} className="rounded-lg px-3 py-1.5 font-bold text-white disabled:opacity-50" style={{ background: "#166534" }}>
+              {lang === "es" ? "Añadir a mi calendario" : "Add to my calendar"}
+            </button>
+          </div>
         )}
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-3" style={{ borderColor: LINE }}>
           <div className="flex flex-wrap gap-2">
@@ -577,6 +608,41 @@ export default function Panel() {
         )}
 
         <p className="mt-8 text-center text-xs" style={{ color: MUTED }}>{t.save}</p>
+        <div className="mt-3 text-center text-xs" style={{ color: MUTED }}>
+          {!delOpen ? (
+            <button onClick={() => setDelOpen(true)} className="underline">{lang === "es" ? "Borrar mi cuenta y todos mis datos" : "Delete my account and all my data"}</button>
+          ) : (
+            <div className="mx-auto mt-2 max-w-md rounded-xl border bg-white p-4 text-left" style={{ borderColor: RED }}>
+              <p className="text-sm font-bold" style={{ color: INK }}>{lang === "es" ? "Esto borra tu CV, tus ofertas, tus candidaturas y tu panel. No se puede deshacer." : "This deletes your CV, jobs, applications and dashboard. It can't be undone."}</p>
+              {lead.email && (
+                <input value={delEmail} onChange={(e) => setDelEmail(e.target.value)} placeholder={lang === "es" ? "Escribe tu email para confirmar" : "Type your email to confirm"} className="mt-2 w-full rounded-lg border px-3 py-2 text-sm" style={{ borderColor: LINE }} aria-label="email" />
+              )}
+              {delErr && <p className="mt-2 text-sm font-semibold" style={{ color: RED }}>{delErr}</p>}
+              <div className="mt-3 flex gap-2">
+                <button
+                  onClick={async () => {
+                    setDelErr("");
+                    const ok = await rpc<boolean>("jb_panel_delete", { p_id: id, p_email: delEmail }).catch(() => false);
+                    if (ok) {
+                      try {
+                        localStorage.removeItem("jb_lead_id");
+                        localStorage.removeItem("jb_flow_v2");
+                      } catch {
+                        /* nada */
+                      }
+                      window.location.replace("/");
+                    } else setDelErr(lang === "es" ? "El email no coincide con el de esta cuenta." : "That email doesn't match this account.");
+                  }}
+                  className="rounded-lg px-3 py-2 text-sm font-bold text-white"
+                  style={{ background: RED }}
+                >
+                  {lang === "es" ? "Borrar todo" : "Delete everything"}
+                </button>
+                <button onClick={() => setDelOpen(false)} className="rounded-lg border px-3 py-2 text-sm font-bold" style={{ borderColor: LINE, color: INK }}>{lang === "es" ? "Cancelar" : "Cancel"}</button>
+              </div>
+            </div>
+          )}
+        </div>
       </main>
     </div>
   );

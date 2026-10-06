@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { aiTool, AiKind, AiDoc, track } from "@/lib/jb";
 import type { Lang } from "@/lib/i18n";
 
@@ -33,6 +33,7 @@ const LABELS: Record<Lang, Record<string, string>> = {
     subject: "Asunto", email: "Email", second: "Segundo seguimiento (a los 10 días)",
     headline: "Titular", summary: "Resumen para esta oferta", bullets: "Logros reescritos", keywords: "Palabras clave que debes incluir", missing: "Lo que piden y tu CV no demuestra (no lo añadas si no es verdad)",
     score: "Nota", verdict: "Veredicto", strengths: "Puntos fuertes", fixes: "Qué cambiar", linkedin_headline: "Titular de LinkedIn mejorado", summary_rewrite: "Extracto (About) mejorado", best_roles: "Puestos a los que deberías apuntar",
+    good: "Lo que ha funcionado", improve: "Qué mejorar", better_answer: "Una respuesta más fuerte", follow_up: "Siguiente pregunta que te harían",
     q: "Pregunta", tip: "Cómo responder", fix: "Cambio", why: "Por qué", gap: "Punto", story: "Historia",
   },
   en: {
@@ -42,6 +43,7 @@ const LABELS: Record<Lang, Record<string, string>> = {
     subject: "Subject", email: "Email", second: "Second follow-up (day 10)",
     headline: "Headline", summary: "Summary for this job", bullets: "Rewritten achievements", keywords: "Keywords to include", missing: "Asked for but not shown in your CV (don't add it unless true)",
     score: "Score", verdict: "Verdict", strengths: "Strengths", fixes: "What to change", linkedin_headline: "Better LinkedIn headline", summary_rewrite: "Better About section", best_roles: "Roles you should target",
+    good: "What worked", improve: "What to improve", better_answer: "A stronger answer", follow_up: "Likely follow-up question",
     q: "Question", tip: "How to answer", fix: "Change", why: "Why", gap: "Point", story: "Story",
   },
 };
@@ -135,8 +137,10 @@ export function AiToolsBox({ lead, match, lang }: { lead: string; match: number;
   const [docs, setDocs] = useState<Partial<Record<AiKind, AiDoc>>>({});
   const [busy, setBusy] = useState<AiKind | null>(null);
   const [secs, setSecs] = useState(0);
+  const [mock, setMock] = useState(false);
 
   async function run(k: AiKind, refresh = false) {
+    setMock(false);
     setActive(k);
     if (docs[k]?.status === "done" && !refresh) return;
     setBusy(k);
@@ -164,8 +168,21 @@ export function AiToolsBox({ lead, match, lang }: { lead: string; match: number;
             {t.icon} {t.label}
           </button>
         ))}
+        <button
+          type="button"
+          onClick={() => { setActive(null); setMock(true); track("ai_tool", { kind: "mock_open" }, lead); }}
+          className="rounded-lg border px-2.5 py-1.5 text-xs font-bold transition"
+          style={mock ? { background: INK, color: "#fff", borderColor: INK } : { borderColor: RED, background: "#fff", color: RED }}
+        >
+          🎙️ {lang === "es" ? "Simulacro de entrevista" : "Mock interview"}
+        </button>
       </div>
-      {active && (
+      {mock && (
+        <div className="mt-3 rounded-lg border bg-white p-3" style={{ borderColor: LINE }}>
+          <MockInterview lead={lead} match={match} lang={lang} />
+        </div>
+      )}
+      {active && !mock && (
         <div className="mt-3 rounded-lg border bg-white p-3" style={{ borderColor: LINE }} aria-live="polite">
           {busy === active ? (
             <p className="flex items-center gap-2 text-sm font-semibold" style={{ color: RED }}>
@@ -182,6 +199,122 @@ export function AiToolsBox({ lead, match, lang }: { lead: string; match: number;
           ) : doc ? (
             <p className="text-sm font-semibold" style={{ color: RED }}>{errText(doc.error, lang)}</p>
           ) : null}
+        </div>
+      )}
+    </div>
+  );
+}
+
+type SR = { lang: string; interimResults: boolean; continuous: boolean; start: () => void; stop: () => void; onresult: ((e: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null; onend: (() => void) | null; onerror: (() => void) | null };
+
+// Simulacro de entrevista: la IA hace las preguntas probables de ESTA oferta y puntúa tus respuestas (escritas o habladas)
+export function MockInterview({ lead, match, lang }: { lead: string; match: number; lang: Lang }) {
+  const es = lang === "es";
+  const [qs, setQs] = useState<string[] | null>(null);
+  const [err, setErr] = useState("");
+  const [i, setI] = useState(0);
+  const [ans, setAns] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState<AiDoc | null>(null);
+  const [rec, setRec] = useState(false);
+  const [scores, setScores] = useState<number[]>([]);
+  const srRef = useRef<SR | null>(null);
+  const W = window as unknown as { SpeechRecognition?: new () => SR; webkitSpeechRecognition?: new () => SR };
+  const SRC = W.SpeechRecognition || W.webkitSpeechRecognition;
+
+  useEffect(() => {
+    let off = false;
+    aiTool(lead, "prep", match).then((d) => {
+      if (off) return;
+      const c = d.content as { likely_questions?: { q?: string }[] } | undefined;
+      const list = (c?.likely_questions || []).map((x) => (typeof x === "string" ? x : x?.q || "")).filter(Boolean);
+      if (d.status === "done" && list.length) setQs(list.slice(0, 6));
+      else setErr(errText(d.error, lang));
+    });
+    return () => {
+      off = true;
+      srRef.current?.stop();
+    };
+  }, [lead, match, lang]);
+
+  function mic() {
+    if (!SRC) return;
+    if (rec) {
+      srRef.current?.stop();
+      return;
+    }
+    const r = new SRC();
+    r.lang = es ? "es-ES" : "en-GB";
+    r.interimResults = false;
+    r.continuous = true;
+    const base = ans ? ans.trim() + " " : "";
+    let said = "";
+    r.onresult = (e) => {
+      for (let k = e.resultIndex; k < e.results.length; k++) if (e.results[k].isFinal) said += e.results[k][0].transcript + " ";
+      setAns((base + said).trim());
+    };
+    r.onend = () => setRec(false);
+    r.onerror = () => setRec(false);
+    srRef.current = r;
+    setRec(true);
+    r.start();
+  }
+
+  async function evaluate() {
+    if (!qs || ans.trim().length < 3) return;
+    srRef.current?.stop();
+    setBusy(true);
+    track("ai_tool", { kind: "answer" }, lead);
+    const d = await aiTool(lead, "answer", match, true, undefined, { question: qs[i], answer: ans.trim() });
+    setRes(d);
+    const sc = (d.content as { score?: number } | undefined)?.score;
+    if (typeof sc === "number") setScores((x) => [...x, sc]);
+    setBusy(false);
+  }
+
+  function next() {
+    setI((x) => x + 1);
+    setAns("");
+    setRes(null);
+  }
+
+  if (err) return <p className="text-sm font-semibold" style={{ color: RED }}>{err}</p>;
+  if (!qs) return <p className="flex items-center gap-2 text-sm font-semibold" style={{ color: RED }}><span className="h-2 w-2 animate-pulse rounded-full" style={{ background: RED }} />{es ? "Preparando las preguntas de esta oferta…" : "Preparing this job's questions…"}</p>;
+  if (i >= qs.length) {
+    const avg = scores.length ? Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 10) / 10 : null;
+    return (
+      <div className="text-center">
+        <p className="text-lg font-extrabold">{es ? "¡Simulacro terminado!" : "Mock interview done!"}</p>
+        {avg !== null && <p className="mt-1 text-sm" style={{ color: MUTED }}>{es ? `Nota media: ${avg}/10` : `Average score: ${avg}/10`}</p>}
+        <button type="button" onClick={() => { setI(0); setScores([]); setAns(""); setRes(null); }} className="mt-3 rounded-lg border px-3 py-1.5 text-sm font-bold" style={{ borderColor: LINE }}>{es ? "Repetir" : "Start again"}</button>
+      </div>
+    );
+  }
+  return (
+    <div>
+      <p className="text-xs font-bold uppercase tracking-wide" style={{ color: MUTED }}>{es ? `Pregunta ${i + 1} de ${qs.length}` : `Question ${i + 1} of ${qs.length}`}</p>
+      <p className="mt-1 font-bold leading-snug">{qs[i]}</p>
+      {!res && (
+        <>
+          <label className="sr-only" htmlFor={`mock-${match}`}>{es ? "Tu respuesta" : "Your answer"}</label>
+          <textarea id={`mock-${match}`} value={ans} onChange={(e) => setAns(e.target.value)} rows={4} placeholder={es ? "Responde como en la entrevista real (o pulsa el micro y habla)…" : "Answer as you would in the real interview (or tap the mic and speak)…"} className="mt-2 w-full rounded-lg border p-3 text-sm outline-none focus:border-[#E8192C]" style={{ borderColor: LINE }} />
+          <div className="mt-2 flex flex-wrap gap-2">
+            {SRC && (
+              <button type="button" onClick={mic} className="rounded-lg px-3 py-1.5 text-sm font-bold" style={rec ? { background: RED, color: "#fff" } : { background: "#F3F4F6", color: INK }}>
+                {rec ? (es ? "⏹ Parar" : "⏹ Stop") : es ? "🎙️ Hablar" : "🎙️ Speak"}
+              </button>
+            )}
+            <button type="button" disabled={busy || ans.trim().length < 3} onClick={evaluate} className="rounded-lg px-3 py-1.5 text-sm font-bold text-white disabled:opacity-50" style={{ background: INK }}>
+              {busy ? (es ? "Evaluando… (≈20 s)" : "Scoring… (≈20s)") : es ? "Evaluar mi respuesta" : "Score my answer"}
+            </button>
+            <button type="button" onClick={next} className="text-sm font-semibold underline" style={{ color: MUTED }}>{es ? "Saltar" : "Skip"}</button>
+          </div>
+        </>
+      )}
+      {res && (
+        <div className="mt-3">
+          {res.status === "done" ? <DocView content={res.content} lang={lang} /> : <p className="text-sm font-semibold" style={{ color: RED }}>{errText(res.error, lang)}</p>}
+          <button type="button" onClick={next} className="mt-3 rounded-lg px-3 py-1.5 text-sm font-bold text-white" style={{ background: RED }}>{es ? "Siguiente pregunta →" : "Next question →"}</button>
         </div>
       )}
     </div>

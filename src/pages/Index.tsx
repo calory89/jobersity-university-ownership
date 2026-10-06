@@ -306,6 +306,7 @@ export default function Index({ forced }: { forced?: Lang }) {
             <a href="#como" className="hidden hover:text-black md:inline">{t.nav_how}</a>
             <a href="#precios" className="hidden hover:text-black md:inline">{t.nav_pricing}</a>
             <a href="#faq" className="hidden hover:text-black md:inline">{t.nav_faq}</a>
+            <Link to={lang === "es" ? "/nota-cv" : "/cv-score"} className="hidden hover:text-black lg:inline">{lang === "es" ? "Nota de tu CV" : "CV score"}</Link>
             {LangSwitch}
             <button onClick={() => startWith("free")} className="hidden rounded-xl px-4 py-2 font-bold text-white sm:inline-flex" style={{ background: RED }}>
               {t.nav_cta}
@@ -340,6 +341,11 @@ export default function Index({ forced }: { forced?: Lang }) {
                 </li>
               ))}
             </ul>
+            {stats && (stats as { interviews?: number }).interviews !== undefined && ((stats as { interviews?: number }).interviews || 0) >= 10 && (
+              <p className="mt-4 inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-bold" style={{ background: "#DCFCE7", color: "#166534" }}>
+                🎉 {lang === "es" ? `${(stats as { interviews?: number }).interviews} entrevistas conseguidas por usuarios de Jobersity` : `${(stats as { interviews?: number }).interviews} interviews landed by Jobersity users`}
+              </p>
+            )}
             {count !== null && count >= 25 && (
               <p className="mt-6 text-sm font-medium" style={{ color: MUTED }}>{t.social(count.toLocaleString(lang === "es" ? "es-ES" : "en-GB"))}</p>
             )}
@@ -790,6 +796,8 @@ export default function Index({ forced }: { forced?: Lang }) {
             <Link to="/privacy" className="hover:text-black">{t.privacy}</Link>
             <Link to="/terms" className="hover:text-black">{t.terms}</Link>
             <Link to="/empleos" className="hover:text-black">{lang === "es" ? "Ofertas de empleo" : "Jobs"}</Link>
+            <Link to={lang === "es" ? "/nota-cv" : "/cv-score"} className="hover:text-black">{lang === "es" ? "Nota de tu CV gratis" : "Free CV score"}</Link>
+            <Link to={lang === "es" ? "/empresas" : "/business"} className="hover:text-black">{lang === "es" ? "Para empresas" : "For companies"}</Link>
           </div>
           <div className="flex items-center gap-3">
             {LangSwitch}

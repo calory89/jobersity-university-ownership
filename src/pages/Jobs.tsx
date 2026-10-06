@@ -18,7 +18,7 @@ function decode(s: string): string {
 }
 
 // ---- meta para buscadores (título, descripción, canonical y JSON-LD) ----
-function setMeta(title: string, desc: string, path: string, lang: Lang, ld?: object) {
+export function setMeta(title: string, desc: string, path: string, lang: Lang, ld?: object) {
   document.title = title;
   document.documentElement.lang = lang;
   const put = (sel: string, attr: string, val: string, create: () => HTMLElement) => {
@@ -46,7 +46,7 @@ function setMeta(title: string, desc: string, path: string, lang: Lang, ld?: obj
   }
 }
 
-function Shell({ lang, children }: { lang: Lang; children: React.ReactNode }) {
+export function Shell({ lang, children }: { lang: Lang; children: React.ReactNode }) {
   const es = lang === "es";
   return (
     <div className="min-h-screen bg-white" style={{ color: INK, fontFamily: "Inter, system-ui, -apple-system, sans-serif" }}>
@@ -96,6 +96,31 @@ function AgentCta({ lang, role }: { lang: Lang; role: string }) {
       </Link>
     </div>
   );
+}
+
+// Rango de sueldos publicado en las ofertas de la página (solo la moneda y periodo más frecuentes)
+function salaryRange(jobs: PubJob[], lang: Lang): string | null {
+  const rows: { cur: string; per: string; lo: number; hi: number }[] = [];
+  for (const j of jobs) {
+    const s = (j.salary || "").replace(/\./g, "").replace(/,(\d{3})/g, "$1");
+    const nums = (s.match(/\d{4,7}/g) || []).map(Number).filter((n) => n >= 8000 && n <= 900000);
+    const cur = (s.match(/\b(EUR|USD|GBP|MXN|ARS|COP|CHF|DKK|SEK|PLN|CAD|AUD)\b/i)?.[1] || (s.includes("€") ? "EUR" : s.includes("$") ? "USD" : s.includes("£") ? "GBP" : "")).toUpperCase();
+    if (!nums.length || !cur) continue;
+    rows.push({ cur, per: /mes|month/i.test(s) ? "m" : "y", lo: Math.min(...nums), hi: Math.max(...nums) });
+  }
+  if (rows.length < 3) return null;
+  const key = (r: { cur: string; per: string }) => r.cur + r.per;
+  const counts = new Map<string, number>();
+  rows.forEach((r) => counts.set(key(r), (counts.get(key(r)) || 0) + 1));
+  const top = [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0];
+  const sel = rows.filter((r) => key(r) === top).sort((a, b) => a.lo - b.lo);
+  if (sel.length < 3) return null;
+  const q = (arr: number[], p: number) => arr[Math.min(arr.length - 1, Math.floor(p * (arr.length - 1)))];
+  const los = sel.map((r) => r.lo).sort((a, b) => a - b);
+  const his = sel.map((r) => r.hi).sort((a, b) => a - b);
+  const fmt = (n: number) => n.toLocaleString(lang === "es" ? "es-ES" : "en-GB");
+  const per = sel[0].per === "m" ? (lang === "es" ? "/mes" : "/month") : lang === "es" ? "/año" : "/year";
+  return `${fmt(q(los, 0.25))} – ${fmt(q(his, 0.75))} ${sel[0].cur}${per} · ${lang === "es" ? `según ${sel.length} ofertas con sueldo publicado` : `from ${sel.length} jobs with published pay`}`;
 }
 
 function parseSlug(slug: string, lang: Lang): SeoPage {
@@ -207,6 +232,11 @@ export function JobSearchPage({ lang }: { lang: Lang }) {
             ? `${jobs.length} ofertas publicadas en los últimos 60 días, ordenadas por encaje y fecha. Se actualiza cada día.`
             : `${jobs.length} jobs posted in the last 60 days, sorted by fit and date. Updated daily.`}
       </p>
+      {jobs && salaryRange(jobs, lang) && (
+        <p className="mt-4 inline-flex flex-wrap items-center gap-2 rounded-xl px-4 py-2.5 text-sm" style={{ background: "#F3F4F6" }}>
+          <b>💶 {es ? "Sueldo habitual" : "Typical pay"}:</b> {salaryRange(jobs, lang)}
+        </p>
+      )}
       <AgentCta lang={lang} role={page.role} />
       <div className="mt-6 space-y-2">
         {jobs?.map((j) => <JobRow key={j.id} j={j} lang={lang} />)}

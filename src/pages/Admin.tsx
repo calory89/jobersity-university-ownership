@@ -354,6 +354,8 @@ function Funnel({ call, onDone }: { call: Call; onDone: (m: string) => void }) {
   const [d, setD] = useState<FunnelDay[] | null>(null);
   const [days, setDays] = useState(14);
   useEffect(() => { call<FunnelDay[]>("jb_admin_funnel", { p_days: days }).then(setD).catch((e) => onDone((e as Error).message)); }, [call, onDone, days]);
+  const [b2b, setB2b] = useState<{ id: number; created_at: string; company: string; name: string; email: string; phone: string; employees: string; message: string }[]>([]);
+  useEffect(() => { call<typeof b2b>("jb_admin_b2b").then(setB2b).catch(() => null); }, [call]);
   const tot = (k: keyof FunnelDay) => (d || []).reduce((a, x) => a + Number(x[k] || 0), 0);
   const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)} %` : "—");
   return (
@@ -377,6 +379,16 @@ function Funnel({ call, onDone }: { call: Call; onDone: (m: string) => void }) {
             {(d || []).map((x) => (<tr key={x.day} className="border-b last:border-0"><td className="p-3">{x.day}</td>{FUNNEL_COLS.map(([k]) => <td key={k} className="p-3 text-right">{x[k]}</td>)}</tr>))}
           </tbody>
         </table>
+      </div>
+      <h3 className="mt-8 text-lg font-extrabold">Empresas (outplacement) · {b2b.length}</h3>
+      <div className="mt-2 space-y-2">
+        {b2b.length === 0 && <p className="text-sm" style={{ color: MUTED }}>Todavía no ha escrito ninguna empresa desde /empresas.</p>}
+        {b2b.map((x) => (
+          <div key={x.id} className="rounded-xl border bg-white p-3 text-sm">
+            <b>{x.company}</b> · {x.name} · <a className="underline" href={`mailto:${x.email}`}>{x.email}</a> {x.phone ? `· ${x.phone}` : ""} · {x.employees || "?"} personas · {fmtDate(x.created_at)}
+            {x.message && <p className="mt-1" style={{ color: MUTED }}>{x.message}</p>}
+          </div>
+        ))}
       </div>
       <p className="mt-3 text-xs" style={{ color: MUTED }}>Se mide desde el 6-oct-2026. Los usos de IA son el asistente del panel (entrevista, CV, LinkedIn, seguimiento, sueldo, nota del perfil).</p>
     </div>
