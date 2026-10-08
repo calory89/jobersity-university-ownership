@@ -488,7 +488,7 @@ export default function Panel() {
         )}
 
         {id && <ProfileScore lead={id} lang={lang} hasCv={Boolean(lead.ai)} />}
-        {!lead.ai && !lead.ai_pending && id && <UploadCv id={id} lang={lang} onDone={load} />}
+        {!lead.cv_filename && !lead.ai_pending && id && <UploadCv id={id} lang={lang} onDone={load} />}
 
         {newCount > 0 && (
           <p className="mt-6 inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-bold" style={{ background: SOFT, color: RED }}>✨ {t.news(newCount)}</p>

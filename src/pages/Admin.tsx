@@ -340,7 +340,7 @@ function Dashboard({ session, onOut }: { session: Session; onOut: () => void }) 
 type Call = <T>(fn: string, args?: Record<string, unknown>) => Promise<T>;
 
 type AppItem = {
-  id: number; status: string; letter: string | null; answers: Record<string, string | null> | null; error: string | null; created_at: string; ready_at: string | null; applied_at: string | null;
+  id: number; lead_id?: string; status: string; letter: string | null; answers: Record<string, string | null> | null; error: string | null; created_at: string; ready_at: string | null; applied_at: string | null;
   email: string; name: string; whatsapp: string; cv_path: string | null; linkedin_url: string | null; score: number; title: string; company: string; location: string; url: string;
 };
 const AQ_LABEL: Record<string, string> = { queued: "IA preparando", ready: "Lista para enviar", error: "Error IA", applied: "Aplicada", skipped: "Descartada" };
@@ -399,6 +399,7 @@ function Funnel({ call, onDone }: { call: Call; onDone: (m: string) => void }) {
 function ApplyQueue({ call, onDone }: { call: Call; onDone: (m: string) => void }) {
   const [d, setD] = useState<{ counts: Record<string, number>; items: AppItem[] } | null>(null);
   const [f, setF] = useState("ready");
+  const [who, setWho] = useState("");
   const load = useCallback(() => { call<{ counts: Record<string, number>; items: AppItem[] }>("jb_admin_apply_queue").then(setD).catch((e) => onDone((e as Error).message)); }, [call, onDone]);
   useEffect(() => { load(); const iv = setInterval(load, 30000); return () => clearInterval(iv); }, [load]);
   async function mark(it: AppItem, st: string) {
@@ -408,10 +409,15 @@ function ApplyQueue({ call, onDone }: { call: Call; onDone: (m: string) => void 
   }
   function copy(txt: string) { navigator.clipboard?.writeText(txt).then(() => onDone("Copiado")).catch(() => null); }
   if (!d) return <p style={{ color: MUTED }}>Cargando…</p>;
-  const items = d.items.filter((i) => i.status === f);
+  const people = [...new Map(d.items.map((i) => [i.lead_id || i.email, i.name || i.email])).entries()];
+  const items = d.items.filter((i) => i.status === f && (!who || (i.lead_id || i.email) === who));
   return (
     <div>
-      <p className="text-sm" style={{ color: MUTED }}>Solo entran usuarios que dieron consentimiento para aplicar, ofertas con 75%+ de encaje y máx. 10/mes (gratis) o 60/mes (Pro). La IA prepara carta y respuestas; tú abres la oferta, pegas y marcas "Aplicada".</p>
+      <p className="text-sm" style={{ color: MUTED }}>Solo entran usuarios que dieron consentimiento para aplicar, ofertas con 75%+ de encaje y máx. 10/mes (gratis) o 60/mes (Pro). La IA prepara carta y respuestas; tú abres la oferta, subes el CV del usuario, pegas la carta, envías y después pulsas "Marcar como enviada". Nada se envía solo: "Lista para enviar" significa que todavía hay que mandarla.</p>
+      <select value={who} onChange={(e) => setWho(e.target.value)} className="mt-3 rounded-lg border bg-white px-2 py-1.5 text-sm font-semibold" style={{ borderColor: LINE }}>
+        <option value="">Todos los usuarios</option>
+        {people.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+      </select>
       <div className="mt-3 flex flex-wrap gap-2">
         {["ready", "queued", "error", "applied", "skipped"].map((k) => (
           <button key={k} onClick={() => setF(k)} className="rounded-full border px-3 py-1.5 text-xs font-bold" style={f === k ? { background: INK, color: "#fff", borderColor: INK } : { borderColor: LINE, background: "#fff" }}>
@@ -426,12 +432,14 @@ function ApplyQueue({ call, onDone }: { call: Call; onDone: (m: string) => void 
             <div className="flex flex-col gap-1 md:flex-row md:items-start md:justify-between">
               <div>
                 <p className="font-bold">{it.title} <span style={{ color: MUTED }}>· {it.company}</span></p>
-                <p className="text-xs" style={{ color: MUTED }}>{it.location} · {it.score}% encaje · para <b>{it.name || it.email}</b> ({it.email}{it.whatsapp ? ` · ${it.whatsapp}` : ""})</p>
+                <p className="text-xs" style={{ color: MUTED }}>{it.location}{it.score ? ` · ${it.score}% encaje` : ""} · para <b>{it.name || it.email}</b> ({it.email}{it.whatsapp ? ` · ${it.whatsapp}` : ""})</p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <a href={it.url} target="_blank" rel="noopener noreferrer" className="rounded-lg px-3 py-1.5 text-xs font-bold text-white" style={{ background: RED }}>Abrir oferta ↗</a>
+                {it.cv_path && <button onClick={async () => { const ss = await getSession(); const u = ss ? await signedCvUrl(it.cv_path!, ss.access_token).catch(() => null) : null; if (u) window.open(u, "_blank"); else onDone("No se pudo abrir el CV"); }} className="rounded-lg border px-3 py-1.5 text-xs font-bold" style={{ borderColor: LINE }}>CV ↓</button>}
+                {!it.cv_path && <span className="rounded-lg px-3 py-1.5 text-xs font-bold" style={{ background: "#FEF3C7", color: "#92400E" }}>Sin CV</span>}
                 {it.linkedin_url && <a href={it.linkedin_url} target="_blank" rel="noopener noreferrer" className="rounded-lg border px-3 py-1.5 text-xs font-bold" style={{ borderColor: LINE }}>LinkedIn</a>}
-                {it.status === "ready" && <button onClick={() => mark(it, "applied")} className="rounded-lg px-3 py-1.5 text-xs font-bold text-white" style={{ background: "#166534" }}>✓ Aplicada</button>}
+                {it.status === "ready" && <button onClick={() => mark(it, "applied")} className="rounded-lg px-3 py-1.5 text-xs font-bold text-white" style={{ background: "#166534" }}>✓ Marcar como enviada</button>}
                 {(it.status === "ready" || it.status === "error") && <button onClick={() => mark(it, "skipped")} className="rounded-lg border px-3 py-1.5 text-xs font-bold" style={{ borderColor: LINE, color: MUTED }}>Descartar</button>}
                 {(it.status === "error" || it.status === "skipped") && <button onClick={() => mark(it, "queued")} className="rounded-lg border px-3 py-1.5 text-xs font-bold" style={{ borderColor: LINE }}>Reintentar</button>}
               </div>
