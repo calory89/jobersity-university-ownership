@@ -413,7 +413,7 @@ function ApplyQueue({ call, onDone }: { call: Call; onDone: (m: string) => void 
   const items = d.items.filter((i) => i.status === f && (!who || (i.lead_id || i.email) === who));
   return (
     <div>
-      <p className="text-sm" style={{ color: MUTED }}>Solo entran usuarios que dieron consentimiento para aplicar, ofertas con 75%+ de encaje y máx. 10/mes (gratis) o 60/mes (Pro). La IA prepara carta y respuestas; tú abres la oferta, subes el CV del usuario, pegas la carta, envías y después pulsas "Marcar como enviada". Nada se envía solo: "Lista para enviar" significa que todavía hay que mandarla.</p>
+      <p className="text-sm" style={{ color: MUTED }}>Solo entran usuarios que dieron consentimiento para aplicar, ofertas con 75%+ de encaje y máx. 10/mes (gratis) o 60/mes (Pro). La IA prepara carta y respuestas; "Aplicar ahora" abre la oferta y copia la carta; subes el CV, pegas y envías. Al volver pulsa "✓ Enviada" para que el usuario lo vea en su panel (cuando esté el robot, esto será automático).</p>
       <select value={who} onChange={(e) => setWho(e.target.value)} className="mt-3 rounded-lg border bg-white px-2 py-1.5 text-sm font-semibold" style={{ borderColor: LINE }}>
         <option value="">Todos los usuarios</option>
         {people.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
@@ -425,44 +425,66 @@ function ApplyQueue({ call, onDone }: { call: Call; onDone: (m: string) => void 
           </button>
         ))}
       </div>
-      <div className="mt-4 space-y-3">
+      <div className="mt-4 space-y-2.5">
         {!items.length && <div className="rounded-2xl border bg-white p-8 text-center text-sm" style={{ borderColor: LINE, color: MUTED }}>Nada aquí.</div>}
-        {items.map((it) => (
-          <div key={it.id} className="rounded-2xl border bg-white p-4" style={{ borderColor: LINE }}>
-            <div className="flex flex-col gap-1 md:flex-row md:items-start md:justify-between">
-              <div>
-                <p className="font-bold">{it.title} <span style={{ color: MUTED }}>· {it.company}</span></p>
-                <p className="text-xs" style={{ color: MUTED }}>{it.location}{it.score ? ` · ${it.score}% encaje` : ""} · para <b>{it.name || it.email}</b> ({it.email}{it.whatsapp ? ` · ${it.whatsapp}` : ""})</p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <a href={it.url} target="_blank" rel="noopener noreferrer" className="rounded-lg px-3 py-1.5 text-xs font-bold text-white" style={{ background: RED }}>Abrir oferta ↗</a>
-                {it.cv_path && <button onClick={async () => { const ss = await getSession(); const u = ss ? await signedCvUrl(it.cv_path!, ss.access_token).catch(() => null) : null; if (u) window.open(u, "_blank"); else onDone("No se pudo abrir el CV"); }} className="rounded-lg border px-3 py-1.5 text-xs font-bold" style={{ borderColor: LINE }}>CV ↓</button>}
-                {!it.cv_path && <span className="rounded-lg px-3 py-1.5 text-xs font-bold" style={{ background: "#FEF3C7", color: "#92400E" }}>Sin CV</span>}
-                {it.linkedin_url && <a href={it.linkedin_url} target="_blank" rel="noopener noreferrer" className="rounded-lg border px-3 py-1.5 text-xs font-bold" style={{ borderColor: LINE }}>LinkedIn</a>}
-                {it.status === "ready" && <button onClick={() => mark(it, "applied")} className="rounded-lg px-3 py-1.5 text-xs font-bold text-white" style={{ background: "#166534" }}>✓ Marcar como enviada</button>}
-                {(it.status === "ready" || it.status === "error") && <button onClick={() => mark(it, "skipped")} className="rounded-lg border px-3 py-1.5 text-xs font-bold" style={{ borderColor: LINE, color: MUTED }}>Descartar</button>}
-                {(it.status === "error" || it.status === "skipped") && <button onClick={() => mark(it, "queued")} className="rounded-lg border px-3 py-1.5 text-xs font-bold" style={{ borderColor: LINE }}>Reintentar</button>}
-              </div>
-            </div>
-            {it.error && <p className="mt-2 text-xs" style={{ color: RED }}>{it.error}</p>}
-            {it.letter && (
-              <div className="mt-3 rounded-xl p-3 text-sm leading-relaxed" style={{ background: "#F9FAFB" }}>
-                <div className="mb-1 flex items-center justify-between"><b className="text-xs uppercase" style={{ color: MUTED }}>Carta</b><button onClick={() => copy(it.letter!)} className="text-xs font-bold" style={{ color: RED }}>Copiar</button></div>
-                <p className="whitespace-pre-wrap">{it.letter}</p>
-              </div>
-            )}
-            {it.answers && (
-              <div className="mt-2 grid gap-2 md:grid-cols-2">
-                {Object.entries(it.answers).filter(([, v]) => v).map(([k, v]) => (
-                  <div key={k} className="rounded-xl border p-2.5 text-xs" style={{ borderColor: LINE }}>
-                    <div className="flex justify-between"><b>{AQ_Q[k] || k}</b><button onClick={() => copy(String(v))} className="font-bold" style={{ color: RED }}>Copiar</button></div>
-                    <p className="mt-1" style={{ color: MUTED }}>{v}</p>
+        {items.map((it) => {
+          const sc = it.score || 0;
+          const scs = sc >= 90 ? { background: "#DCFCE7", color: "#166534" } : sc >= 80 ? { background: "#FEF3C7", color: "#92400E" } : { background: "#F3F4F6", color: "#374151" };
+          return (
+            <div key={it.id} className="rounded-2xl border bg-white p-4 transition hover:shadow-md" style={{ borderColor: LINE }}>
+              <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                <div className="flex min-w-0 items-start gap-3">
+                  <span className="mt-0.5 shrink-0 rounded-lg px-2 py-1 text-xs font-extrabold tabular-nums" style={scs}>{sc ? `${sc}%` : "—"}</span>
+                  <div className="min-w-0">
+                    <p className="truncate font-extrabold">{it.title}</p>
+                    <p className="truncate text-sm" style={{ color: MUTED }}>{it.company} · {it.location}</p>
+                    <p className="mt-0.5 truncate text-xs" style={{ color: MUTED }}>👤 <b style={{ color: INK }}>{it.name || it.email}</b> · {it.email}{it.whatsapp ? ` · ${it.whatsapp}` : ""}</p>
                   </div>
-                ))}
+                </div>
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  {it.status === "ready" && (
+                    <button
+                      onClick={() => { if (it.letter) copy(it.letter); window.open(it.url, "_blank", "noopener"); }}
+                      className="rounded-lg px-3.5 py-2 text-sm font-bold text-white" style={{ background: RED }}
+                      title="Abre la oferta y copia la carta al portapapeles"
+                    >Aplicar ahora ↗</button>
+                  )}
+                  {it.status !== "ready" && <a href={it.url} target="_blank" rel="noopener noreferrer" className="rounded-lg border px-3 py-2 text-sm font-bold" style={{ borderColor: LINE }}>Oferta ↗</a>}
+                  {it.cv_path ? (
+                    <button onClick={async () => { const ss = await getSession(); const u = ss ? await signedCvUrl(it.cv_path!, ss.access_token).catch(() => null) : null; if (u) window.open(u, "_blank"); else onDone("No se pudo abrir el CV"); }} className="rounded-lg border px-3 py-2 text-sm font-bold" style={{ borderColor: LINE }}>CV ↓</button>
+                  ) : (
+                    <span className="rounded-lg px-3 py-2 text-xs font-bold" style={{ background: "#FEF3C7", color: "#92400E" }}>Sin CV</span>
+                  )}
+                  {it.status === "ready" && <button onClick={() => mark(it, "applied")} className="rounded-lg px-3 py-2 text-sm font-bold" style={{ background: "#DCFCE7", color: "#166534" }}>✓ Enviada</button>}
+                  {(it.status === "ready" || it.status === "error") && <button onClick={() => mark(it, "skipped")} title="Descartar" className="rounded-lg border px-2.5 py-2 text-sm font-bold" style={{ borderColor: LINE, color: MUTED }}>✕</button>}
+                  {(it.status === "error" || it.status === "skipped") && <button onClick={() => mark(it, "queued")} className="rounded-lg border px-3 py-2 text-sm font-bold" style={{ borderColor: LINE }}>Reintentar</button>}
+                </div>
               </div>
-            )}
-          </div>
-        ))}
+              {it.error && <p className="mt-2 text-xs" style={{ color: RED }}>{it.error}</p>}
+              {(it.letter || it.answers) && (
+                <details className="mt-3 rounded-xl px-3 py-2 text-sm" style={{ background: "#F9FAFB" }}>
+                  <summary className="cursor-pointer select-none text-xs font-bold uppercase tracking-wide" style={{ color: MUTED }}>Carta y respuestas</summary>
+                  {it.letter && (
+                    <div className="mt-2">
+                      <div className="mb-1 flex justify-end"><button onClick={() => copy(it.letter!)} className="text-xs font-bold" style={{ color: RED }}>Copiar carta</button></div>
+                      <p className="whitespace-pre-wrap leading-relaxed">{it.letter}</p>
+                    </div>
+                  )}
+                  {it.answers && (
+                    <div className="mt-3 grid gap-2 md:grid-cols-2">
+                      {Object.entries(it.answers).filter(([, v]) => v).map(([k, v]) => (
+                        <div key={k} className="rounded-lg border bg-white p-2.5 text-xs" style={{ borderColor: LINE }}>
+                          <div className="flex justify-between gap-2"><b>{AQ_Q[k] || k}</b><button onClick={() => copy(String(v))} className="font-bold" style={{ color: RED }}>Copiar</button></div>
+                          <p className="mt-1" style={{ color: MUTED }}>{v}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </details>
+              )}
+            </div>
+          );
+        })}
       </div>
     </div>
   );

@@ -279,52 +279,60 @@ export default function Panel() {
   const sinceA = stats.since_applied || 0;
   const consentOn = Boolean(lead.apply_consent) && !lead.apply_paused;
 
+  const scoreStyle = (n: number) => (n >= 90 ? { background: "#DCFCE7", color: "#166534" } : n >= 80 ? { background: "#FEF3C7", color: "#92400E" } : { background: "#F3F4F6", color: "#374151" });
+  const appLine = (m: M) => {
+    const es = lang === "es";
+    if (m.status === "interview") return { txt: es ? "🎉 Entrevista" : "🎉 Interview", bg: "#DCFCE7", fg: "#166534" };
+    if (m.status === "offer") return { txt: es ? "🏆 Oferta" : "🏆 Offer", bg: "#FEF9C3", fg: "#854D0E" };
+    if (m.status === "rejected") return { txt: es ? "Descartada" : "Closed", bg: "#F3F4F6", fg: MUTED };
+    if (m.status === "applied") return { txt: (es ? "📨 Enviada" : "📨 Sent") + (m.app?.applied_at ? ` · ${new Date(m.app.applied_at).toLocaleDateString(es ? "es-ES" : "en-GB", { day: "numeric", month: "short" })}` : ""), bg: "#EEF2FF", fg: "#3730A3" };
+    if (m.app?.status === "ready") return { txt: es ? "✍️ Carta lista · en cola de envío" : "✍️ Letter ready · in send queue", bg: "#FFF7ED", fg: "#9A3412" };
+    if (m.app?.status === "queued") return { txt: es ? "⏳ La IA está escribiendo tu carta" : "⏳ AI is writing your letter", bg: "#F3F4F6", fg: "#374151" };
+    return null;
+  };
+
   const card = (m: M, compact = false) => {
-    const [bg, fg] = SC[m.status] || SC.found;
     const days = ageDays(m);
     const liked = m.feedback === "like";
     const fresh = m.status === "found" && days !== null && days <= 3;
-    const old = m.status === "found" && days !== null && days > 45 && days < 400;
+    const st = appLine(m);
+    const meta = [m.remote ? `🌍 ${t.remote}` : "", m.salary ? `💶 ${m.salary}` : "", days !== null && days < 400 ? `🕒 ${t.days(days)}` : ""].filter(Boolean);
     return (
-      <div key={m.id} className={`rounded-2xl border bg-white ${compact ? "p-3" : "p-4 md:p-5"}`} style={{ borderColor: m.status === "interview" || m.status === "offer" ? "#86EFAC" : liked ? RED : LINE }}>
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 gap-3">
-            {!compact && (
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-base font-extrabold" style={{ background: SOFT, color: RED }} aria-hidden>
-                {(m.company || "?").trim().charAt(0).toUpperCase()}
-              </div>
-            )}
-            <div className="min-w-0">
-              <h3 className={`font-bold leading-snug ${compact ? "text-sm" : ""}`}>
+      <div key={m.id} className={`group rounded-2xl border bg-white transition hover:shadow-md ${compact ? "p-3" : "p-4 md:p-5"}`} style={{ borderColor: m.status === "interview" || m.status === "offer" ? "#86EFAC" : LINE }}>
+        <div className="flex items-start gap-3">
+          {!compact && (
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-lg font-extrabold" style={{ background: SOFT, color: RED }} aria-hidden>
+              {(m.company || "?").trim().charAt(0).toUpperCase()}
+            </div>
+          )}
+          <div className="min-w-0 flex-1">
+            <div className="flex items-start justify-between gap-3">
+              <h3 className={`font-extrabold leading-snug ${compact ? "text-sm" : "text-[16px]"}`}>
                 {m.is_new && <span className="mr-1.5 rounded px-1.5 py-0.5 align-middle text-[10px] font-extrabold uppercase text-white" style={{ background: RED }}>{t.is_new}</span>}
                 {m.title}
               </h3>
-              <p className="mt-0.5 text-sm" style={{ color: MUTED }}>{[m.company, m.location, m.remote ? t.remote : ""].filter(Boolean).join(" · ")}</p>
-              {m.reason && !compact && <p className="mt-2 text-sm">{m.reason}</p>}
+              <span className="shrink-0 rounded-full px-2.5 py-1 text-xs font-extrabold tabular-nums" style={scoreStyle(m.score)} title={t.match}>{m.score}%</span>
             </div>
+            <p className="mt-0.5 truncate text-sm" style={{ color: MUTED }}>{[m.company, m.location].filter(Boolean).join(" · ")}</p>
+            {m.reason && !compact && <p className="mt-2 text-sm" style={{ color: "#374151" }}>{m.reason}</p>}
+            {!compact && (
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs" style={{ color: MUTED }}>
+                {fresh && <span className="font-bold" style={{ color: "#166534" }}>⚡ {t.fresh}</span>}
+                {meta.map((x) => <span key={x}>{x}</span>)}
+                {m.source === "adzuna" && <a href="https://www.adzuna.es" target="_blank" rel="noopener noreferrer" className="underline">Jobs by Adzuna</a>}
+              </div>
+            )}
+            {st && <p className="mt-2 inline-flex rounded-lg px-2.5 py-1 text-xs font-bold" style={{ background: st.bg, color: st.fg }}>{st.txt}</p>}
           </div>
-          {!compact && <span className="whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold" style={{ background: bg, color: fg }}>{t.status[m.status] || m.status}</span>}
         </div>
-        <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs" style={{ color: MUTED }}>
-          <span className="rounded-full px-2 py-0.5 font-bold" style={{ background: SOFT, color: RED }}>{m.score}% {t.match}</span>
-          {fresh && <span className="rounded-full px-2 py-0.5 font-bold" style={{ background: "#DCFCE7", color: "#166534" }}>⚡ {t.fresh}</span>}
-          {old && <span className="rounded-full px-2 py-0.5 font-semibold" style={{ background: "#FEF3C7", color: "#92400E" }}>⚠ {t.old}</span>}
-          {!compact && <span className="rounded-full px-2 py-0.5 font-semibold" style={{ background: "#F3F4F6" }}>{m.ai ? `✓ ${t.ai_ok}` : `… ${t.ai_pend}`}</span>}
-          {!compact && m.job_lang && <span className="rounded-full px-2 py-0.5 font-semibold" style={{ background: "#F3F4F6" }}>🗣 {LNAME[m.job_lang] || m.job_lang.toUpperCase()}</span>}
-          {days !== null && days < 400 && <span className="rounded-full px-2 py-0.5 font-semibold" style={{ background: "#F3F4F6" }}>🕒 {t.days(days)}</span>}
-          {m.salary && <span className="rounded-full px-2 py-0.5 font-semibold" style={{ background: "#F3F4F6" }}>💶 {m.salary}</span>}
-          {m.source === "adzuna" && (
-            <a href="https://www.adzuna.es" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold" style={{ background: "#F3F4F6", color: MUTED }}>
-              <span className="underline">Jobs</span> by Adzuna
-            </a>
-          )}
-        </div>
-        {m.app?.letter && (m.status === "applied" || m.status === "interview" || m.status === "offer") && (
-          <details className="mt-3 rounded-xl p-3 text-sm" style={{ background: "#F8FAFC" }}>
-            <summary className="cursor-pointer font-bold">✉️ {t.letter}{m.app.applied_at ? ` · ${t.sent_on} ${new Date(m.app.applied_at).toLocaleDateString(lang === "es" ? "es-ES" : "en-GB")}` : ""}</summary>
+
+        {!compact && m.app?.letter && (
+          <details className="mt-3 rounded-xl px-3 py-2 text-sm" style={{ background: "#F8FAFC" }}>
+            <summary className="cursor-pointer select-none text-sm font-bold" style={{ color: "#374151" }}>✉️ {m.status === "applied" ? t.letter : lang === "es" ? "Ver la carta que hemos preparado" : "See the letter we prepared"}</summary>
             <p className="mt-2 whitespace-pre-line leading-relaxed" style={{ color: "#374151" }}>{m.app.letter}</p>
           </details>
         )}
+
         {m.status === "interview" && (
           <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl p-3 text-sm" style={{ background: "#F0FDF4" }}>
             <span className="font-bold">📅 {lang === "es" ? "¿Cuándo es?" : "When is it?"}</span>
@@ -334,36 +342,34 @@ export default function Panel() {
             </button>
           </div>
         )}
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-3" style={{ borderColor: LINE }}>
-          <div className="flex flex-wrap gap-2">
-            {m.status === "found" &&
-              (liked ? (
-                <button onClick={() => feedback(m, "clear")} className="rounded-lg px-3 py-1.5 text-sm font-bold" style={{ background: SOFT, color: RED }}>♥ {t.liked} · {t.undo}</button>
-              ) : (
-                <>
-                  <button onClick={() => feedback(m, "like")} className="rounded-lg border px-3 py-1.5 text-sm font-bold" style={{ borderColor: LINE }}>♡ {t.like}</button>
-                  <button onClick={() => feedback(m, "dislike")} className="rounded-lg border px-3 py-1.5 text-sm font-semibold" style={{ borderColor: LINE, color: MUTED }}>✕ {t.dislike}</button>
-                </>
-              ))}
-            {m.status === "found" && (
-              <button onClick={() => feedback(m, "applied")} className="rounded-lg border px-3 py-1.5 text-sm font-semibold" style={{ borderColor: LINE, color: "#3730A3" }}>✓ {t.applied_me}</button>
-            )}
-            {m.status === "applied" && (
-              <>
-                <button onClick={() => feedback(m, "interview")} className="rounded-lg px-3 py-1.5 text-sm font-bold" style={{ background: "#DCFCE7", color: "#166534" }}>{t.got_call}</button>
-                <button onClick={() => feedback(m, "rejected")} className="rounded-lg border px-3 py-1.5 text-sm font-semibold" style={{ borderColor: LINE, color: MUTED }}>{t.got_no}</button>
-              </>
-            )}
-            {m.status === "interview" && (
-              <button onClick={() => feedback(m, "offer")} className="rounded-lg px-3 py-1.5 text-sm font-bold" style={{ background: "#FEF9C3", color: "#854D0E" }}>{t.got_offer}</button>
-            )}
-            {m.status !== "rejected" && (
-              <button onClick={() => setOpenTools(openTools === m.id ? null : m.id)} className="rounded-lg px-3 py-1.5 text-sm font-bold" style={openTools === m.id ? { background: INK, color: "#fff" } : { background: "#F3F4F6", color: INK }}>
-                🤖 {openTools === m.id ? t.hide_tools : t.tools}
+
+        <div className={`flex flex-wrap items-center gap-2 ${compact ? "mt-2" : "mt-3 border-t pt-3"}`} style={{ borderColor: LINE }}>
+          <a href={m.url} target="_blank" rel="noopener noreferrer" className="rounded-lg px-3.5 py-1.5 text-sm font-bold text-white" style={{ background: INK }}>{t.see} ↗</a>
+          {m.status === "found" && (
+            <>
+              <button onClick={() => feedback(m, liked ? "clear" : "like")} aria-pressed={liked} title={liked ? t.undo : t.like} className="rounded-lg border px-2.5 py-1.5 text-sm font-bold" style={liked ? { background: SOFT, color: RED, borderColor: SOFT } : { borderColor: LINE }}>
+                {liked ? "♥" : "♡"}<span className="hidden sm:inline"> {liked ? t.liked : t.like}</span>
               </button>
-            )}
-          </div>
-          <a href={m.url} target="_blank" rel="noopener noreferrer" className="text-sm font-bold" style={{ color: RED }}>{t.see} →</a>
+              <button onClick={() => feedback(m, "dislike")} title={t.dislike} className="rounded-lg border px-2.5 py-1.5 text-sm font-semibold" style={{ borderColor: LINE, color: MUTED }}>✕<span className="hidden sm:inline"> {t.dislike}</span></button>
+            </>
+          )}
+          {m.status === "applied" && (
+            <>
+              <button onClick={() => feedback(m, "interview")} className="rounded-lg px-3 py-1.5 text-sm font-bold" style={{ background: "#DCFCE7", color: "#166534" }}>{t.got_call}</button>
+              <button onClick={() => feedback(m, "rejected")} className="rounded-lg border px-3 py-1.5 text-sm font-semibold" style={{ borderColor: LINE, color: MUTED }}>{t.got_no}</button>
+            </>
+          )}
+          {m.status === "interview" && (
+            <button onClick={() => feedback(m, "offer")} className="rounded-lg px-3 py-1.5 text-sm font-bold" style={{ background: "#FEF9C3", color: "#854D0E" }}>{t.got_offer}</button>
+          )}
+          {!compact && m.status !== "rejected" && (
+            <button onClick={() => setOpenTools(openTools === m.id ? null : m.id)} className="ml-auto rounded-lg px-3 py-1.5 text-sm font-bold" style={openTools === m.id ? { background: INK, color: "#fff" } : { background: "#F3F4F6", color: INK }}>
+              🤖 {openTools === m.id ? t.hide_tools : t.tools}
+            </button>
+          )}
+          {!compact && m.status === "found" && !m.app && (
+            <button onClick={() => feedback(m, "applied")} className="text-xs font-semibold underline" style={{ color: MUTED }}>{t.applied_me}</button>
+          )}
         </div>
         {openTools === m.id && id && <AiToolsBox lead={id} match={m.id} lang={lang} />}
       </div>
@@ -404,18 +410,26 @@ export default function Panel() {
           </div>
         )}
 
-        <div className="mt-5 grid grid-cols-3 gap-3">
-          {[
+        {(() => {
+          const prepared = matches.filter((m) => m.app?.status === "ready").length;
+          const steps: [string, number, string][] = [
             [t.found, stats.found, INK],
+            [lang === "es" ? "Cartas listas" : "Letters ready", prepared, "#9A3412"],
             [t.applied, stats.applied, "#3730A3"],
             [t.interviews, stats.interviews, "#166534"],
-          ].map(([k, v, c]) => (
-            <div key={String(k)} className="rounded-2xl border bg-white p-4 text-center" style={{ borderColor: LINE }}>
-              <div className="text-3xl font-extrabold tabular-nums" style={{ color: String(c) }}>{Number(v)}</div>
-              <div className="mt-1 text-xs font-bold uppercase tracking-wide" style={{ color: MUTED }}>{k}</div>
+          ];
+          return (
+            <div className="mt-5 grid grid-cols-2 overflow-hidden rounded-2xl border bg-white md:grid-cols-4" style={{ borderColor: LINE }}>
+              {steps.map(([k, v, c], i) => (
+                <div key={k} className={`relative p-4 ${i ? "border-l" : ""} ${i === 2 ? "border-t md:border-t-0" : ""} ${i === 3 ? "border-t md:border-t-0" : ""}`} style={{ borderColor: LINE }}>
+                  <div className="text-3xl font-extrabold tabular-nums" style={{ color: c }}>{v}</div>
+                  <div className="mt-1 text-[11px] font-bold uppercase tracking-wide" style={{ color: MUTED }}>{k}</div>
+                  {i < 3 && <span className="absolute right-2 top-1/2 hidden -translate-y-1/2 text-lg md:block" style={{ color: LINE }}>›</span>}
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
+          );
+        })()}
 
         {lead.paid && (
           <div className="mt-4 rounded-2xl border bg-white p-4" style={{ borderColor: (stats.month_interviews || 0) > 0 ? "#86EFAC" : LINE }}>
@@ -465,11 +479,10 @@ export default function Panel() {
         {note && <p className="mt-3 rounded-xl p-3 text-sm font-semibold" style={{ background: "#DCFCE7", color: "#166534" }}>✓ {note}</p>}
 
         {(lead.ai || lead.ai_pending) && (
-          <div className="mt-4 rounded-2xl border bg-white p-4" style={{ borderColor: LINE }}>
-            <p className="text-xs font-bold uppercase tracking-wide" style={{ color: RED }}>🤖 {t.ai_t}</p>
+          <details className="mt-4 rounded-2xl border bg-white p-4" style={{ borderColor: LINE }}>
+            <summary className="cursor-pointer select-none text-xs font-bold uppercase tracking-wide" style={{ color: RED }}>🤖 {t.ai_t}{lead.ai?.headline ? <span className="ml-2 normal-case tracking-normal" style={{ color: INK }}>· {lead.ai.headline}</span> : null}</summary>
             {lead.ai ? (
               <>
-                {lead.ai.headline && <p className="mt-1 font-bold">{lead.ai.headline}</p>}
                 {lead.ai.summary && <p className="mt-1 text-sm leading-relaxed" style={{ color: MUTED }}>{lead.ai.summary}</p>}
                 {!!lead.ai.roles?.length && (
                   <div className="mt-3 flex flex-wrap gap-1.5">
@@ -484,7 +497,7 @@ export default function Panel() {
                 <span className="h-2 w-2 animate-pulse rounded-full" style={{ background: RED }} /> {t.ai_wait}
               </p>
             )}
-          </div>
+          </details>
         )}
 
         {id && <ProfileScore lead={id} lang={lang} hasCv={Boolean(lead.ai)} />}
