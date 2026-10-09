@@ -172,7 +172,7 @@ export default function Admin() {
 }
 
 function Dashboard({ session, onOut }: { session: Session; onOut: () => void }) {
-  const [tab, setTab] = useState<"resumen" | "usuarios" | "aplicaciones" | "embudo">("resumen");
+  const [tab, setTab] = useState<"resumen" | "usuarios" | "aplicaciones" | "reclutadores" | "embudo">("resumen");
   const [stats, setStats] = useState<Stats | null>(null);
   const [leads, setLeads] = useState<Lead[]>([]);
   const [q, setQ] = useState("");
@@ -245,9 +245,9 @@ function Dashboard({ session, onOut }: { session: Session; onOut: () => void }) 
             <span className="hidden sm:inline">Jobersity · Admin</span>
           </div>
           <div className="flex items-center gap-1 rounded-xl p-1" style={{ background: "#F3F4F6" }}>
-            {(["resumen", "embudo", "usuarios", "aplicaciones"] as const).map((t) => (
+            {(["resumen", "embudo", "usuarios", "aplicaciones", "reclutadores"] as const).map((t) => (
               <button key={t} onClick={() => setTab(t)} className="rounded-lg px-3 py-1.5 text-sm font-bold capitalize" style={tab === t ? { background: "#fff", boxShadow: "0 1px 2px rgba(0,0,0,.08)" } : { color: MUTED }}>
-                {t}
+                {t === "reclutadores" ? "Envíos a reclutadores" : t}
               </button>
             ))}
           </div>
@@ -261,6 +261,7 @@ function Dashboard({ session, onOut }: { session: Session; onOut: () => void }) 
       <main className="mx-auto max-w-7xl px-4 py-6">
         {tab === "resumen" && stats && <Resumen stats={stats} call={call} onDone={(m) => { setToast(m); load(); }} />}
         {tab === "aplicaciones" && <ApplyQueue call={call} onDone={setToast} />}
+        {tab === "reclutadores" && <RecruiterEmailQueue call={call} onDone={setToast} />}
         {tab === "embudo" && <Funnel call={call} onDone={setToast} />}
         {tab === "usuarios" && (
           <div>
@@ -482,6 +483,115 @@ function ApplyQueue({ call, onDone }: { call: Call; onDone: (m: string) => void 
                   )}
                 </details>
               )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+type EmailItem = {
+  id: number;
+  lead_id: string;
+  status: string;
+  email_to: string;
+  recruiter_name: string | null;
+  score: number;
+  title: string;
+  company: string;
+  location: string;
+  url: string;
+  user_email: string;
+  user_name: string;
+  user_cv: string | null;
+  created_at: string;
+  sent_at: string | null;
+  error: string | null;
+};
+
+const EMAIL_LABEL: Record<string, string> = { ready: "Lista para enviar", queued: "Enviando", sent: "Enviada", failed: "Error", rejected: "Descartada" };
+
+function RecruiterEmailQueue({ call, onDone }: { call: Call; onDone: (m: string) => void }) {
+  const [d, setD] = useState<{ counts: Record<string, number>; items: EmailItem[] } | null>(null);
+  const [f, setF] = useState("ready");
+  const [who, setWho] = useState("");
+  const load = useCallback(() => { call<{ counts: Record<string, number>; items: EmailItem[] }>("jb_admin_email_queue").then(setD).catch((e) => onDone((e as Error).message)); }, [call, onDone]);
+  useEffect(() => { load(); const iv = setInterval(load, 30000); return () => clearInterval(iv); }, [load]);
+
+  async function mark(it: EmailItem, st: string) {
+    await call("jb_admin_email_mark", { p_id: it.id, p_status: st }).catch((e) => onDone((e as Error).message));
+    const msgs: Record<string, string> = {
+      sent: "Marcada como enviada ✓",
+      failed: "Marcada como error",
+      rejected: "Descartada",
+      ready: "Volviendo a estado listo"
+    };
+    onDone(msgs[st] || `Estado cambiado a ${st}`);
+    load();
+  }
+
+  function copy(txt: string) { navigator.clipboard?.writeText(txt).then(() => onDone("Copiado")).catch(() => null); }
+
+  if (!d) return <p style={{ color: MUTED }}>Cargando…</p>;
+
+  const people = [...new Map(d.items.map((i) => [i.lead_id, i.user_name || i.user_email])).entries()];
+  const items = d.items.filter((i) => i.status === f && (!who || i.lead_id === who));
+
+  return (
+    <div>
+      <p className="text-sm" style={{ color: MUTED }}>
+        Emails extraídos de las descripciones de ofertas para enviar a reclutadores. Se envía desde el email del usuario. Revisa cada email antes de marcarlo como "Enviada" (cuando esté el robot, esto será automático).
+      </p>
+      <select value={who} onChange={(e) => setWho(e.target.value)} className="mt-3 rounded-lg border bg-white px-2 py-1.5 text-sm font-semibold" style={{ borderColor: LINE }}>
+        <option value="">Todos los usuarios</option>
+        {people.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+      </select>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {["ready", "queued", "sent", "failed", "rejected"].map((k) => (
+          <button key={k} onClick={() => setF(k)} className="rounded-full border px-3 py-1.5 text-xs font-bold" style={f === k ? { background: INK, color: "#fff", borderColor: INK } : { borderColor: LINE, background: "#fff" }}>
+            {EMAIL_LABEL[k]} <span className="opacity-60">{d.counts[k] || 0}</span>
+          </button>
+        ))}
+      </div>
+      <div className="mt-4 space-y-2.5">
+        {!items.length && <div className="rounded-2xl border bg-white p-8 text-center text-sm" style={{ borderColor: LINE, color: MUTED }}>Nada aquí.</div>}
+        {items.map((it) => {
+          const sc = it.score || 0;
+          const scs = sc >= 90 ? { background: "#DCFCE7", color: "#166534" } : sc >= 80 ? { background: "#FEF3C7", color: "#92400E" } : { background: "#F3F4F6", color: "#374151" };
+          return (
+            <div key={it.id} className="rounded-2xl border bg-white p-4 transition hover:shadow-md" style={{ borderColor: LINE }}>
+              <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                <div className="flex min-w-0 items-start gap-3">
+                  <span className="mt-0.5 shrink-0 rounded-lg px-2 py-1 text-xs font-extrabold tabular-nums" style={scs}>{sc ? `${sc}%` : "—"}</span>
+                  <div className="min-w-0">
+                    <p className="truncate font-extrabold">{it.title}</p>
+                    <p className="truncate text-sm" style={{ color: MUTED }}>{it.company} · {it.location}</p>
+                    <p className="mt-0.5 truncate text-xs" style={{ color: MUTED }}>
+                      👤 <b style={{ color: INK }}>{it.user_name || it.user_email}</b> → <b style={{ color: RED }}>{it.email_to}</b> {it.recruiter_name ? `(${it.recruiter_name})` : ""}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  {it.status === "ready" && (
+                    <button
+                      onClick={() => { copy(it.email_to); window.open(it.url, "_blank", "noopener"); }}
+                      className="rounded-lg px-3.5 py-2 text-sm font-bold text-white" style={{ background: RED }}
+                      title="Abre la oferta y copia el email al portapapeles"
+                    >Email ↗</button>
+                  )}
+                  {it.status !== "ready" && <a href={it.url} target="_blank" rel="noopener noreferrer" className="rounded-lg border px-3 py-2 text-sm font-bold" style={{ borderColor: LINE }}>Oferta ↗</a>}
+                  {it.user_cv ? (
+                    <button onClick={async () => { const ss = await getSession(); const u = ss ? await signedCvUrl(it.user_cv!, ss.access_token).catch(() => null) : null; if (u) window.open(u, "_blank"); else onDone("No se pudo abrir el CV"); }} className="rounded-lg border px-3 py-2 text-sm font-bold" style={{ borderColor: LINE }}>CV ↓</button>
+                  ) : (
+                    <span className="rounded-lg px-3 py-2 text-xs font-bold" style={{ background: "#FEF3C7", color: "#92400E" }}>Sin CV</span>
+                  )}
+                  {it.status === "ready" && <button onClick={() => mark(it, "sent")} className="rounded-lg px-3 py-2 text-sm font-bold" style={{ background: "#DCFCE7", color: "#166534" }}>✓ Enviada</button>}
+                  {(it.status === "ready" || it.status === "failed") && <button onClick={() => mark(it, "rejected")} title="Descartar" className="rounded-lg border px-2.5 py-2 text-sm font-bold" style={{ borderColor: LINE, color: MUTED }}>✕</button>}
+                  {(it.status === "failed" || it.status === "rejected") && <button onClick={() => mark(it, "ready")} className="rounded-lg border px-3 py-2 text-sm font-bold" style={{ borderColor: LINE }}>Reintentar</button>}
+                </div>
+              </div>
+              {it.error && <p className="mt-2 text-xs" style={{ color: RED }}>{it.error}</p>}
             </div>
           );
         })}
