@@ -7,6 +7,7 @@ const Legal = lazy(() => import("./pages/Legal"));
 const Admin = lazy(() => import("./pages/Admin"));
 const Panel = lazy(() => import("./pages/Panel"));
 const NotFound = lazy(() => import("./pages/NotFound"));
+const Cv = lazy(() => import("./pages/Cv"));
 const JobsIndex = lazy(() => import("./pages/Jobs").then((m) => ({ default: m.JobsIndex })));
 const JobSearchPage = lazy(() => import("./pages/Jobs").then((m) => ({ default: m.JobSearchPage })));
 const CvScore = lazy(() => import("./pages/Growth").then((m) => ({ default: m.CvScore })));
@@ -43,6 +44,7 @@ const App = () => (
           <Route path="/cv-score" element={<CvScore forced="en" />} />
           <Route path="/empresas" element={<Empresas forced="es" />} />
           <Route path="/business" element={<Empresas forced="en" />} />
+          <Route path="/cv/:id" element={<Cv />} />
           <Route path="/bootcamp/*" element={<Bootcamp />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />

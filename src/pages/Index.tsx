@@ -674,7 +674,7 @@ export default function Index({ forced }: { forced?: Lang }) {
       {/* CÓMO FUNCIONA */}
       <section id="como" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-16 md:px-6 md:py-20">
         <h2 className="text-3xl font-extrabold tracking-tight md:text-[44px]">{t.how_t}</h2>
-        <div className="mt-8 grid gap-4 md:grid-cols-3">
+        <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           {t.how.map(([h, d], i) => (
             <div key={h} className="rounded-2xl border p-6" style={{ borderColor: LINE }}>
               <span className="flex h-9 w-9 items-center justify-center rounded-full text-sm font-extrabold text-white" style={{ background: RED }}>{i + 1}</span>

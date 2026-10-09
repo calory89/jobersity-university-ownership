@@ -343,6 +343,7 @@ type Call = <T>(fn: string, args?: Record<string, unknown>) => Promise<T>;
 type AppItem = {
   id: number; lead_id?: string; status: string; letter: string | null; answers: Record<string, string | null> | null; error: string | null; created_at: string; ready_at: string | null; applied_at: string | null;
   email: string; name: string; whatsapp: string; cv_path: string | null; linkedin_url: string | null; score: number; title: string; company: string; location: string; url: string;
+  has_cv?: boolean; cv_token?: string; cv_error?: string | null; has_master?: boolean;
 };
 const AQ_LABEL: Record<string, string> = { queued: "IA preparando", ready: "Lista para enviar", error: "Error IA", applied: "Aplicada", skipped: "Descartada" };
 const AQ_Q: Record<string, string> = { why_company: "¿Por qué esta empresa?", why_you: "¿Por qué tú?", notice_period: "Preaviso", salary_expectation: "Salario", work_authorization: "Permiso de trabajo" };
@@ -451,6 +452,11 @@ function ApplyQueue({ call, onDone }: { call: Call; onDone: (m: string) => void 
                     >Aplicar ahora ↗</button>
                   )}
                   {it.status !== "ready" && <a href={it.url} target="_blank" rel="noopener noreferrer" className="rounded-lg border px-3 py-2 text-sm font-bold" style={{ borderColor: LINE }}>Oferta ↗</a>}
+                  {it.has_cv ? (
+                    <a href={`/cv/${it.id}?k=${it.cv_token}`} target="_blank" rel="noopener" className="rounded-lg px-3 py-2 text-sm font-bold text-white" style={{ background: INK }} title="CV en PDF adaptado a esta oferta">CV a medida ↗</a>
+                  ) : (
+                    <span className="rounded-lg px-3 py-2 text-xs font-bold" style={{ background: "#F3F4F6", color: MUTED }} title={it.cv_error || ""}>{it.has_master ? (it.cv_error ? "CV a medida: error" : "CV a medida: preparando") : "Falta CV completo"}</span>
+                  )}
                   {it.cv_path ? (
                     <button onClick={async () => { const ss = await getSession(); const u = ss ? await signedCvUrl(it.cv_path!, ss.access_token).catch(() => null) : null; if (u) window.open(u, "_blank"); else onDone("No se pudo abrir el CV"); }} className="rounded-lg border px-3 py-2 text-sm font-bold" style={{ borderColor: LINE }}>CV ↓</button>
                   ) : (
