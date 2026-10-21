@@ -4,6 +4,7 @@ import { saveLeadSafe, uploadCv, utm, leadCount, flushPending, leadId, queueCvFo
 import DemoSearch from "@/components/DemoSearch";
 import RealHomes from "@/components/RealHomes";
 import { WISE_PRO_URL } from "@/lib/auth";
+import PhoneInput from "@/components/PhoneInput";
 import { T, Lang, detectCountry, detectLang, emailSuggestion, DIAL, CITIES } from "@/lib/i18n";
 import CitySearch, { LANGS } from "@/components/CitySearch";
 
@@ -95,6 +96,8 @@ export default function Index({ forced }: { forced?: Lang }) {
   const [seniority, setSeniority] = useState((saved.seniority as string) || "");
   const [langs, setLangs] = useState<string[]>(() => (Array.isArray(saved.langs) ? (saved.langs as string[]) : lang === "en" ? ["en"] : ["es", "en"]));
   const [cityCc, setCityCc] = useState((saved.cityCc as string) || "");
+  const [minSal, setMinSal] = useState<number>(typeof saved.minSal === "number" ? (saved.minSal as number) : 0);
+  const [tipI, setTipI] = useState(0);
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(false);
   const [count, setCount] = useState<number | null>(null);
@@ -131,11 +134,11 @@ export default function Index({ forced }: { forced?: Lang }) {
   // guardar progreso para retomar
   useEffect(() => {
     try {
-      localStorage.setItem(FLOW_KEY, JSON.stringify({ step, plan, fileName, email, wa, waGiven, mode, cities, role, seniority, proAsked, langs, cityCc, name, source, picked, liOk }));
+      localStorage.setItem(FLOW_KEY, JSON.stringify({ step, plan, fileName, email, wa, waGiven, mode, cities, role, seniority, proAsked, langs, cityCc, name, source, picked, liOk, minSal }));
     } catch {
       /* nada */
     }
-  }, [step, plan, fileName, email, wa, waGiven, mode, cities, role, seniority, proAsked, langs, cityCc, name, source, picked, liOk]);
+  }, [step, plan, fileName, email, wa, waGiven, mode, cities, role, seniority, proAsked, langs, cityCc, name, source, picked, liOk, minSal]);
 
   // al terminar el alta, enseñar las primeras ofertas en cuanto el motor las encuentra (se busca en segundo plano)
   useEffect(() => {
@@ -161,6 +164,7 @@ export default function Index({ forced }: { forced?: Lang }) {
     let tries = 0;
     setScanI(0);
     const iv = setInterval(() => setScanI((i) => Math.min(i + 1, 3)), 1400);
+    const iv2 = setInterval(() => setTipI((i) => i + 1), 3200);
     const apply = (d: ProfilePreview) => {
       setPv(d);
       if (d.ready) {
@@ -195,6 +199,7 @@ export default function Index({ forced }: { forced?: Lang }) {
     return () => {
       stop = true;
       clearInterval(iv);
+      clearInterval(iv2);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, source, liOk, pollKey]);
@@ -311,7 +316,7 @@ export default function Index({ forced }: { forced?: Lang }) {
     await saveLeadSafe({
       target_role: roles.join(", ").slice(0, 200), seniority: seniority || undefined, languages: langs,
       work_mode: mode, cities: cities.trim() || undefined, country: mode !== "remote" && cityCc ? cityCc : undefined,
-      plan, apply_consent: true, last_step: "done",
+      plan, apply_consent: true, last_step: "done", min_salary_eur: minSal || undefined,
     });
     setBusy(false);
     track("signup_done", { plan, mode, role: roles[0].slice(0, 60), ai: Boolean(pv?.ready) });
@@ -365,7 +370,7 @@ export default function Index({ forced }: { forced?: Lang }) {
   const input =
     "w-full rounded-xl border bg-white px-4 py-3.5 text-[16px] outline-none transition placeholder:text-gray-400 focus:border-[#E8192C] focus:ring-4 focus:ring-[#E8192C]/10";
   const chip = (on: boolean) =>
-    `rounded-full border px-3.5 py-2 text-sm font-semibold transition ${on ? "text-white" : "bg-white hover:border-gray-400"}`;
+    `max-w-full break-words rounded-full border px-3.5 py-2 text-left text-sm font-semibold transition ${on ? "text-white" : "bg-white hover:border-gray-400"}`;
 
   const LangSwitch = (
     <div className="flex overflow-hidden rounded-full border text-xs font-bold" style={{ borderColor: LINE }} role="group" aria-label="Language">
@@ -384,7 +389,7 @@ export default function Index({ forced }: { forced?: Lang }) {
   );
 
   return (
-    <div className="min-h-screen bg-white" style={{ color: INK, fontFamily: "Inter, system-ui, -apple-system, sans-serif" }}>
+    <div className="min-h-screen overflow-x-hidden bg-white" style={{ color: INK, fontFamily: "Inter, system-ui, -apple-system, sans-serif" }}>
       <style>{`
         @keyframes jbPulse{0%{box-shadow:0 0 0 0 rgba(232,25,44,.35)}100%{box-shadow:0 0 0 16px rgba(232,25,44,0)}}
         .jb-pulse{animation:jbPulse 1.8s ease-out infinite}
@@ -412,8 +417,8 @@ export default function Index({ forced }: { forced?: Lang }) {
 
       {/* HERO */}
       <section style={{ background: `linear-gradient(180deg, ${SOFT} 0%, #fff 70%)` }}>
-        <div className="mx-auto grid max-w-6xl items-start gap-8 px-4 pb-16 pt-8 md:grid-cols-[1.05fr_1fr] md:gap-12 md:px-6 md:pb-24 md:pt-16">
-          <div>
+        <div className="mx-auto grid max-w-6xl items-start gap-8 px-4 pb-16 pt-8 md:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] md:gap-12 md:px-6 md:pb-24 md:pt-16">
+          <div className="min-w-0">
             <p className="mb-4 inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-xs font-semibold shadow-sm" style={{ color: RED }}>
               <span className="h-1.5 w-1.5 animate-pulse rounded-full" style={{ background: RED }} />{" "}
               {stats
@@ -450,7 +455,7 @@ export default function Index({ forced }: { forced?: Lang }) {
           <div
             id="empezar"
             ref={flowRef}
-            className="relative scroll-mt-24 rounded-3xl border bg-white p-5 shadow-[0_20px_60px_-20px_rgba(17,24,39,.25)] md:p-7"
+            className="relative min-w-0 scroll-mt-24 rounded-3xl border bg-white p-4 sm:p-5 shadow-[0_20px_60px_-20px_rgba(17,24,39,.25)] md:p-7"
             style={{ borderColor: LINE }}
           >
             {plan === "pro" && step !== "done" && (
@@ -463,7 +468,7 @@ export default function Index({ forced }: { forced?: Lang }) {
               <div className="mb-5">
                 <div className="mb-2 flex items-center justify-between text-xs font-semibold" style={{ color: MUTED }}>
                   <button onClick={goBack} className="hover:text-black">← {t.back}</button>
-                  <span>{t.step(numIdx + 1, NUMBERED.length)}</span>
+                  <span>{t.step(numIdx + 1, NUMBERED.length)} · {numIdx === 0 ? (lang === "es" ? "Tus datos" : "Your details") : lang === "es" ? "Tu búsqueda" : "Your search"}</span>
                 </div>
                 <div className="h-1.5 overflow-hidden rounded-full" style={{ background: LINE }}>
                   <div className="h-full rounded-full transition-all duration-500" style={{ width: `${((numIdx + 1) / NUMBERED.length) * 100}%`, background: RED }} />
@@ -563,7 +568,7 @@ export default function Index({ forced }: { forced?: Lang }) {
                         {t.did_you_mean} {suggestion}?
                       </button>
                     )}
-                    <input className={input} style={{ borderColor: LINE }} type="tel" inputMode="tel" placeholder={lang === "es" ? "Teléfono (WhatsApp)" : "Phone (WhatsApp)"} value={wa} onChange={(e) => setWa(e.target.value)} autoComplete="tel" aria-label={lang === "es" ? "Teléfono" : "Phone"} />
+                    <PhoneInput value={wa} onChange={setWa} country={country} lang={lang} borderColor={LINE} />
                   </div>
                   <button disabled={busy} className={`${btn} mt-4 w-full text-[16px]`} style={{ background: RED }}>
                     {lang === "es" ? "Ver mis trabajos →" : "See my jobs →"}
@@ -579,18 +584,49 @@ export default function Index({ forced }: { forced?: Lang }) {
                 const reading = (source === "cv" || (source === "linkedin" && liOk)) && !waited && !pv?.ready;
                 const aiRoles = (pv?.ready ? pv.roles : null) || [];
                 const first = (name || pv?.name || "").split(" ")[0];
-                if (reading)
+                const SAL = [0, 30000, 50000, 70000, 100000];
+                const salLabel = (v: number) => (v ? `${v / 1000}k €+` : lang === "es" ? "Me da igual" : "Any");
+                const SalaryChips = (
+                  <div className="mt-2 flex flex-wrap gap-2" role="radiogroup">
+                    {SAL.map((v) => (
+                      <button type="button" role="radio" aria-checked={minSal === v} key={v} onClick={() => setMinSal(v)} className={chip(minSal === v)} style={minSal === v ? { background: INK, borderColor: INK } : { borderColor: LINE }}>
+                        {salLabel(v)}
+                      </button>
+                    ))}
+                  </div>
+                );
+                if (reading) {
+                  const tips = lang === "es"
+                    ? ["Buscando trabajos que merezcan la pena…", "Descartando ofertas con 500 candidatos…", "Comparando tu experiencia con cada oferta…", "Mirando salarios y empresas que contratan ya…", "Preparando tu CV a medida para cada una…"]
+                    : ["Looking for jobs worth your time…", "Skipping jobs with 500 applicants…", "Matching your experience to each job…", "Checking salaries and companies hiring now…", "Getting your tailored CV ready for each one…"];
+                  const pct = Math.min(95, 12 + tipI * (source === "linkedin" ? 6 : 11));
                   return (
-                    <div className="jb-in py-2">
+                    <div className="jb-in py-1">
                       <div className="flex items-center gap-3">
                         <span className="jb-pulse h-3 w-3 flex-none rounded-full" style={{ background: RED }} />
-                        <h2 className="text-[22px] font-extrabold">{source === "linkedin" ? (lang === "es" ? `Leyendo tu LinkedIn${first ? `, ${first}` : ""}…` : `Reading your LinkedIn${first ? `, ${first}` : ""}…`) : lang === "es" ? `Leyendo tu CV${first ? `, ${first}` : ""}…` : `Reading your CV${first ? `, ${first}` : ""}…`}</h2>
+                        <h2 className="min-w-0 text-[21px] font-extrabold leading-snug">{source === "linkedin" ? (lang === "es" ? `Leyendo tu LinkedIn${first ? `, ${first}` : ""}…` : `Reading your LinkedIn${first ? `, ${first}` : ""}…`) : lang === "es" ? `Leyendo tu CV${first ? `, ${first}` : ""}…` : `Reading your CV${first ? `, ${first}` : ""}…`}</h2>
                       </div>
-                      {(source === "linkedin" ? linkedin : fileName) && <p className="mt-1.5 truncate text-sm" style={{ color: MUTED }}>{source === "linkedin" ? linkedin.replace(/^https?:\/\/(www\.)?/, "") : fileName}</p>}
-                      {source === "linkedin" && <p className="mt-1 text-xs" style={{ color: MUTED }}>{lang === "es" ? "Tarda entre 30 segundos y 2 minutos." : "Takes 30 seconds to 2 minutes."}</p>}
-                      <ul className="mt-5 space-y-3.5">
+                      {(source === "linkedin" ? linkedin : fileName) && <p className="mt-1 truncate text-sm" style={{ color: MUTED }}>{source === "linkedin" ? linkedin.replace(/^https?:\/\/(www\.)?/, "") : fileName}</p>}
+                      <div className="mt-4 h-2 overflow-hidden rounded-full" style={{ background: LINE }}>
+                        <div className="h-full rounded-full transition-all duration-1000" style={{ width: `${pct}%`, background: RED }} />
+                      </div>
+                      <p key={tipI} className="jb-in mt-2 text-sm font-semibold" style={{ color: RED }}>{tips[tipI % tips.length]}</p>
+                      {stats && (
+                        <p className="mt-1 text-xs" style={{ color: MUTED }}>
+                          {lang === "es"
+                            ? `Revisando ${stats.jobs.toLocaleString("es-ES")} ofertas de ${stats.companies.toLocaleString("es-ES")} empresas`
+                            : `Checking ${stats.jobs.toLocaleString("en-GB")} jobs from ${stats.companies.toLocaleString("en-GB")} companies`}
+                          {source === "linkedin" ? (lang === "es" ? " · tarda hasta 2 minutos" : " · takes up to 2 minutes") : ""}
+                        </p>
+                      )}
+                      <div className="mt-5 rounded-2xl border p-4" style={{ borderColor: LINE }}>
+                        <p className="text-sm font-bold">{lang === "es" ? "Mientras tanto: ¿cuánto quieres ganar como mínimo?" : "Meanwhile: what's the least you'd take?"}</p>
+                        <p className="mt-0.5 text-xs" style={{ color: MUTED }}>{lang === "es" ? "Al año, bruto. Solo te enviamos a ofertas que lo cumplan (o que no digan sueldo)." : "Per year, gross. We only apply to jobs that meet it (or don't state pay)."}</p>
+                        {SalaryChips}
+                      </div>
+                      <ul className="mt-4 space-y-2.5">
                         {t.scan.map((l, i) => (
-                          <li key={l} className="flex items-center gap-3 font-medium transition-opacity" style={{ opacity: i <= scanI ? 1 : 0.3 }}>
+                          <li key={l} className="flex items-center gap-3 text-sm font-medium transition-opacity" style={{ opacity: i <= scanI ? 1 : 0.3 }}>
                             <span className="flex h-6 w-6 flex-none items-center justify-center rounded-full text-xs font-bold" style={i < scanI ? { background: RED, color: "#fff" } : { background: LINE, color: MUTED }}>
                               {i < scanI ? "✓" : i + 1}
                             </span>
@@ -598,11 +634,12 @@ export default function Index({ forced }: { forced?: Lang }) {
                           </li>
                         ))}
                       </ul>
-                      <button type="button" onClick={() => setWaited(true)} className="mt-5 text-sm font-semibold underline" style={{ color: MUTED }}>
+                      <button type="button" onClick={() => setWaited(true)} className="mt-4 text-sm font-semibold underline" style={{ color: MUTED }}>
                         {lang === "es" ? "No quiero esperar, lo elijo yo" : "Don't wait, I'll choose myself"}
                       </button>
                     </div>
                   );
+                }
                 return (
                   <form onSubmit={onActivate} className="jb-in">
                     {pv?.ready ? (
@@ -689,6 +726,9 @@ export default function Index({ forced }: { forced?: Lang }) {
                         }} />
                       </div>
                     )}
+
+                    <p className="mt-4 text-sm font-bold">{lang === "es" ? "Sueldo mínimo al año" : "Minimum yearly salary"}</p>
+                    {SalaryChips}
 
                     <details className="mt-3 text-sm" open={!pv?.ready}>
                       <summary className="cursor-pointer select-none font-bold">{lang === "es" ? "Nivel e idiomas" : "Level & languages"}{langs.length ? <span className="font-normal" style={{ color: MUTED }}> · {[seniority, langs.join(", ").toUpperCase()].filter(Boolean).join(" · ")}</span> : null}</summary>
