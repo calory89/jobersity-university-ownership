@@ -5,9 +5,9 @@ import { useEffect, useState } from "react";
 import type { Lang } from "@/lib/i18n";
 import { track } from "@/lib/jb";
 
-const RH_API = "https://nylmhdtlshhtjkuvfbms.supabase.co/rest/v1/rpc/community_feed";
+const RH_API = "https://realhunt.co/__sb/realhunt/rest/v1/rpc/community_feed";
 const RH_ANON =
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im55bG1oZHRsc2hodGprdXZmYm1zIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzE2MTg3MzMsImV4cCI6MjA4NzE5NDczM30.KHhGDOexuJeD-i4yyFWi7FInTfA2DIeAs8lpjD1f0Yc";
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im95a2NzbWV4dGNscGRudWdpeHF6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIzOTMzNjYsImV4cCI6MjEwNzk2OTM2Nn0.n4lmkzPgZe64B18altwRMYFiQrLQ2Quqg9uV9SoJhAw";
 
 type Home = { slug: string; title: string; title_es: string; price_eur: number; country: string; img: string };
 
