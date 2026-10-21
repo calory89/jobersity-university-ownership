@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { saveLeadSafe, uploadCv, utm, leadCount, flushPending, leadId, queueCvForAi, publicStats, firstMatches, track } from "@/lib/jb";
+import { saveLeadSafe, uploadCv, utm, leadCount, flushPending, leadId, queueCvForAi, publicStats, firstMatches, track, profilePreview, searchJobs, ProfilePreview, PubJob } from "@/lib/jb";
 import DemoSearch from "@/components/DemoSearch";
 import RealHomes from "@/components/RealHomes";
 import { WISE_PRO_URL } from "@/lib/auth";
 import { T, Lang, detectCountry, detectLang, emailSuggestion, DIAL, CITIES } from "@/lib/i18n";
 import CitySearch, { LANGS } from "@/components/CitySearch";
 
-type Step = "start" | "scan" | "email" | "whatsapp" | "where" | "role" | "done";
+type Step = "start" | "contact" | "predict" | "done";
 type Plan = "free" | "pro";
 type Mode = "remote" | "cities" | "both" | "";
 
@@ -18,8 +18,16 @@ const MUTED = "#6B7280";
 const LINE = "#ECECEC";
 const SOFT = "#FFF4F4";
 
-const FLOW_KEY = "jb_flow_v2";
-const NUMBERED: Step[] = ["email", "whatsapp", "where", "role"];
+const FLOW_KEY = "jb_flow_v3";
+const NUMBERED: Step[] = ["contact", "predict"];
+
+// "Spanish (native)" -> "es" para preseleccionar idiomas del CV
+const LANG_RX: [RegExp, string][] = [[/span|espa|castell/i, "es"], [/engl|ingl/i, "en"], [/germ|deut|alem/i, "de"], [/fren|fran/i, "fr"], [/portu/i, "pt"], [/ital/i, "it"], [/dutch|neder|holand/i, "nl"], [/dan|dansk/i, "da"], [/pol/i, "pl"], [/swed|svens|sueco/i, "sv"]];
+function langCodes(xs?: string[] | null): string[] {
+  const out = new Set<string>();
+  (xs || []).forEach((x) => LANG_RX.forEach(([rx, c]) => rx.test(x) && out.add(c)));
+  return [...out];
+}
 
 function Logo({ onClick }: { onClick?: () => void }) {
   return (
@@ -47,12 +55,18 @@ export default function Index({ forced }: { forced?: Lang }) {
   const t = T[lang];
   const saved = useMemo(loadFlow, []);
 
-  const [step, setStep] = useState<Step>((saved.step as Step) && saved.step !== "scan" ? (saved.step as Step) : "start");
+  const [step, setStep] = useState<Step>(["contact", "predict", "done"].includes(saved.step as string) ? (saved.step as Step) : "start");
   const [plan, setPlan] = useState<Plan>((saved.plan as Plan) || "free");
   const [linkedin, setLinkedin] = useState("");
   const [fileName, setFileName] = useState((saved.fileName as string) || "");
   const [err, setErr] = useState("");
   const [scanI, setScanI] = useState(0);
+  const [name, setName] = useState((saved.name as string) || "");
+  const [source, setSource] = useState<"cv" | "linkedin" | "">((saved.source as "cv" | "linkedin") || "");
+  const [pv, setPv] = useState<ProfilePreview | null>(null);
+  const [waited, setWaited] = useState(false);
+  const [picked, setPicked] = useState<string[]>(Array.isArray(saved.picked) ? (saved.picked as string[]) : []);
+  const [preview, setPreview] = useState<PubJob[] | null>(null);
   const [email, setEmail] = useState((saved.email as string) || "");
   const [wa, setWa] = useState((saved.wa as string) || `${DIAL[country] || "+34"} `);
   const [waGiven, setWaGiven] = useState(Boolean(saved.waGiven));
@@ -114,11 +128,11 @@ export default function Index({ forced }: { forced?: Lang }) {
   // guardar progreso para retomar
   useEffect(() => {
     try {
-      localStorage.setItem(FLOW_KEY, JSON.stringify({ step, plan, fileName, email, wa, waGiven, mode, cities, role, seniority, proAsked, langs, cityCc }));
+      localStorage.setItem(FLOW_KEY, JSON.stringify({ step, plan, fileName, email, wa, waGiven, mode, cities, role, seniority, proAsked, langs, cityCc, name, source, picked }));
     } catch {
       /* nada */
     }
-  }, [step, plan, fileName, email, wa, waGiven, mode, cities, role, seniority, proAsked, langs, cityCc]);
+  }, [step, plan, fileName, email, wa, waGiven, mode, cities, role, seniority, proAsked, langs, cityCc, name, source, picked]);
 
   // al terminar el alta, enseñar las primeras ofertas en cuanto el motor las encuentra (se busca en segundo plano)
   useEffect(() => {
@@ -137,17 +151,57 @@ export default function Index({ forced }: { forced?: Lang }) {
     };
   }, [step]);
 
-  // animación de escaneo
+  // paso 3: la IA lee el CV en segundo plano; mientras, animación de lectura. Cuando está, rellenamos lo que busca.
   useEffect(() => {
-    if (step !== "scan") return;
+    if (step !== "predict") return;
+    let stop = false;
+    let tries = 0;
     setScanI(0);
-    const iv = setInterval(() => setScanI((i) => i + 1), 850);
-    const end = setTimeout(() => setStep("email"), 850 * 4 + 250);
-    return () => {
-      clearInterval(iv);
-      clearTimeout(end);
+    const iv = setInterval(() => setScanI((i) => Math.min(i + 1, 3)), 1400);
+    const apply = (d: ProfilePreview) => {
+      setPv(d);
+      if (d.ready) {
+        const rs = (d.roles || []).slice(0, 6);
+        setPicked((cur) => (cur.length ? cur : rs.slice(0, 3)));
+        if (d.seniority && !seniority) setSeniority(d.seniority);
+        const lc = langCodes(d.languages);
+        if (lc.length) setLangs((cur) => Array.from(new Set([...lc, ...cur])).slice(0, 6));
+        const city = (d.location || "").split(/[,(]/)[0].trim();
+        if (!mode) setMode(city && !/remot/i.test(city) ? "both" : "remote");
+        if (city && !cities && !/remot/i.test(city)) setCities(city);
+        if (d.name && !name) setName(d.name);
+      }
     };
-  }, [step]);
+    const tick = async () => {
+      if (stop) return;
+      const d = source === "cv" ? await profilePreview(leadId()) : null;
+      if (d) apply(d);
+      if (source !== "cv" || d?.ready || d?.failed || ++tries > 40) {
+        setWaited(true);
+        return;
+      }
+      setTimeout(tick, 2500);
+    };
+    tick();
+    return () => {
+      stop = true;
+      clearInterval(iv);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, source]);
+
+  // trabajos reales de ejemplo para lo que ha elegido (en vivo, sin esperar al motor)
+  const firstPick = picked[0] || role.trim();
+  useEffect(() => {
+    if (step !== "predict" || firstPick.length < 2) return;
+    const where = mode === "remote" ? (lang === "es" ? "remoto" : "remote") : (cities.split(",")[0] || "").trim() || (lang === "es" ? "remoto" : "remote");
+    let ok = true;
+    const tm = setTimeout(() => searchJobs(firstPick, where, 3).then((r) => ok && setPreview(r)), 350);
+    return () => {
+      ok = false;
+      clearTimeout(tm);
+    };
+  }, [step, firstPick, mode, cities, lang]);
 
   useEffect(() => {
     if (firstRender.current) {
@@ -175,7 +229,10 @@ export default function Index({ forced }: { forced?: Lang }) {
     if (!/\.(pdf|docx?|odt|rtf|txt|pages)$/i.test(f.name)) return setErr(t.err_file);
     if (f.size > 10 * 1024 * 1024) return setErr(t.err_size);
     setFileName(f.name);
-    setStep("scan");
+    setSource("cv");
+    setPv(null);
+    setPicked([]);
+    setStep(step === "predict" ? "predict" : "contact");
     track("cv_upload", { ext: f.name.split(".").pop() });
     const path = await uploadCv(f);
     await saveLeadSafe({ ...meta(), source: "cv", cv_filename: f.name, cv_path: path ?? undefined, last_step: "cv" });
@@ -188,52 +245,52 @@ export default function Index({ forced }: { forced?: Lang }) {
     if (!/linkedin\.com\/in\/[^/\s?#]+/i.test(v)) return setErr(t.err_li);
     const url = v.startsWith("http") ? v : `https://${v.replace(/^\/+/, "")}`;
     setLinkedin(url);
-    setStep("scan");
+    if (source !== "cv") setSource("linkedin");
+    setStep("contact");
     track("linkedin");
-    saveLeadSafe({ ...meta(), source: "linkedin", linkedin_url: url, last_step: "linkedin" });
+    saveLeadSafe({ ...meta(), source: source === "cv" ? "cv" : "linkedin", linkedin_url: url, last_step: "linkedin" });
   }
 
-  async function onEmail(e: React.FormEvent) {
+  async function onContact(e: React.FormEvent) {
     e.preventDefault();
+    const n = name.trim();
     const v = email.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) return setErr(t.err_email);
-    setBusy(true);
-    await saveLeadSafe({ email: v, consent: true, last_step: "email" });
-    track("step_email");
-    setBusy(false);
-    setStep("whatsapp");
-  }
-
-  async function onWa(e: React.FormEvent) {
-    e.preventDefault();
     const digits = wa.replace(/[^\d+]/g, "");
+    if (n.length < 2) return setErr(lang === "es" ? "Dinos tu nombre." : "Tell us your name.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) return setErr(t.err_email);
     if (digits.replace(/\D/g, "").length < 8) return setErr(t.err_wa);
+    setBusy(true);
     setWaGiven(true);
-    saveLeadSafe({ whatsapp: digits, last_step: "whatsapp" });
-    setStep("where");
+    await saveLeadSafe({ name: n, email: v, whatsapp: digits, consent: true, last_step: "contact" });
+    track("step_contact");
+    setBusy(false);
+    setStep("predict");
   }
 
-  function onWhere(e: React.FormEvent) {
+  function togglePick(r: string) {
+    setPicked((cur) => (cur.includes(r) ? cur.filter((x) => x !== r) : [...cur, r].slice(0, 5)));
+  }
+
+  async function onActivate(e: React.FormEvent) {
     e.preventDefault();
+    const roles = [...picked, ...(role.trim() ? [role.trim()] : [])].filter((x, i, a) => a.indexOf(x) === i);
+    if (!roles.length) return setErr(lang === "es" ? "Elige o escribe el puesto que buscas." : "Pick or type the role you want.");
     if (!mode) return setErr(t.err_mode);
     if (mode !== "remote" && !cities.trim()) return setErr(t.err_cities);
-    saveLeadSafe({ work_mode: mode, cities: cities.trim() || undefined, country: mode !== "remote" && cityCc ? cityCc : undefined, last_step: "where" });
-    setStep("role");
-  }
-
-  async function onRole(e: React.FormEvent) {
-    e.preventDefault();
-    if (role.trim().length < 2) return setErr(lang === "es" ? "Escribe el puesto que buscas." : "Tell us the role you want.");
     if (!langs.length) return setErr(lang === "es" ? "Elige al menos un idioma." : "Pick at least one language.");
     setBusy(true);
-    await saveLeadSafe({ target_role: role.trim() || undefined, seniority: seniority || undefined, languages: langs, plan, apply_consent: true, last_step: "done" });
+    await saveLeadSafe({
+      target_role: roles.join(", ").slice(0, 200), seniority: seniority || undefined, languages: langs,
+      work_mode: mode, cities: cities.trim() || undefined, country: mode !== "remote" && cityCc ? cityCc : undefined,
+      plan, apply_consent: true, last_step: "done",
+    });
     setBusy(false);
-    track("signup_done", { plan, mode, role: role.trim().slice(0, 60) });
+    track("signup_done", { plan, mode, role: roles[0].slice(0, 60), ai: Boolean(pv?.ready) });
     setStep("done");
   }
 
   function goBack() {
-    const order: Step[] = ["start", "email", "whatsapp", "where", "role"];
+    const order: Step[] = ["start", "contact", "predict"];
     const i = order.indexOf(step);
     setStep(i > 0 ? order[i - 1] : "start");
   }
@@ -271,7 +328,7 @@ export default function Index({ forced }: { forced?: Lang }) {
     }
   }
 
-  const suggestion = step === "email" ? emailSuggestion(email) : null;
+  const suggestion = step === "contact" ? emailSuggestion(email) : null;
   const numIdx = NUMBERED.indexOf(step);
   const cityChips = Array.from(new Set([...(CITIES[country] || CITIES._), ...cities.split(",").map((x) => x.trim()).filter(Boolean)]));
   const btn =
@@ -388,47 +445,23 @@ export default function Index({ forced }: { forced?: Lang }) {
             <div aria-live="polite">
               {step === "start" && (
                 <div className="jb-in">
-                  <h2 className="text-2xl font-extrabold">{t.start_title}</h2>
-                  <p className="mt-1 text-sm" style={{ color: MUTED }}>{t.start_sub}</p>
-                  <button
-                    type="button"
-                    onClick={() => fileRef.current?.click()}
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      setDrag(true);
-                    }}
-                    onDragLeave={() => setDrag(false)}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      setDrag(false);
-                      onFile(e.dataTransfer.files?.[0]);
-                    }}
-                    className="jb-pulse mt-5 flex w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed px-4 py-9 text-center transition"
-                    style={{ borderColor: RED, background: drag ? SOFT : "#fff" }}
-                  >
-                    <span className="flex h-12 w-12 items-center justify-center rounded-full text-white" style={{ background: RED }} aria-hidden>
-                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 16V4M6 10l6-6 6 6M4 20h16" /></svg>
-                    </span>
-                    <span className="mt-3 text-lg font-extrabold">{drag ? t.drop_here : t.upload}</span>
-                    <span className="text-sm" style={{ color: MUTED }}>{t.upload_hint}</span>
-                  </button>
-                  <input ref={fileRef} type="file" accept=".pdf,.doc,.docx,.odt,.rtf,.txt,.pages" className="hidden" aria-label={t.upload} onChange={(e) => onFile(e.target.files?.[0])} />
-                  <div className="my-4 flex items-center gap-3 text-xs font-semibold uppercase" style={{ color: MUTED }}>
-                    <span className="h-px flex-1" style={{ background: LINE }} /> {t.or} <span className="h-px flex-1" style={{ background: LINE }} />
-                  </div>
+                  <h2 className="text-[26px] font-extrabold leading-tight">{lang === "es" ? "Pega tu LinkedIn o sube tu CV" : "Paste your LinkedIn or upload your CV"}</h2>
+                  <p className="mt-1.5 text-[15px]" style={{ color: MUTED }}>
+                    {lang === "es" ? "Y te buscamos trabajo y entrevistas mientras duermes." : "We'll find you jobs and interviews while you sleep."}
+                  </p>
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
                       submitLinkedin(linkedin);
                     }}
-                    className="flex flex-col gap-2.5 sm:flex-row"
+                    className="mt-5"
                   >
                     <label className="sr-only" htmlFor="li">LinkedIn</label>
-                    <div className="relative flex-1">
-                      <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 rounded bg-[#0A66C2] px-1 text-[11px] font-black text-white">in</span>
+                    <div className="relative">
+                      <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 rounded bg-[#0A66C2] px-1 text-[12px] font-black text-white">in</span>
                       <input
                         id="li"
-                        className={`${input} pl-11`}
+                        className={`${input} py-4 pl-12 pr-[112px] text-[17px]`}
                         style={{ borderColor: LINE }}
                         placeholder={t.li_ph}
                         value={linkedin}
@@ -444,154 +477,212 @@ export default function Index({ forced }: { forced?: Lang }) {
                         inputMode="url"
                         autoComplete="url"
                       />
+                      <button className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-4 py-2.5 text-sm font-bold text-white" style={{ background: RED }}>
+                        {lang === "es" ? "Empezar →" : "Start →"}
+                      </button>
                     </div>
-                    <button className={btn} style={{ background: INK }}>{t.li_btn}</button>
                   </form>
-                  <p className="mt-2 text-xs" style={{ color: MUTED }}>
-                    {lang === "es"
-                      ? "Consejo: en LinkedIn pulsa Más → Guardar en PDF y súbelo arriba. Así la IA lee todo tu perfil."
-                      : "Tip: on LinkedIn tap More → Save to PDF and upload it above. That way our AI reads your whole profile."}
-                  </p>
-                  <a href="#prueba" className="mt-3 inline-block text-sm font-bold underline" style={{ color: INK }}>
-                    {lang === "es" ? "¿Solo quieres mirar? Mira tus ofertas sin registrarte ↓" : "Just looking? See your jobs without signing up ↓"}
-                  </a>
-                </div>
-              )}
-
-              {step === "scan" && (
-                <div className="jb-in py-3">
-                  <div className="flex items-center gap-3">
-                    <span className="jb-pulse h-3 w-3 flex-none rounded-full" style={{ background: RED }} />
-                    <h2 className="text-2xl font-extrabold">{t.scanning}</h2>
+                  <div className="my-3.5 flex items-center gap-3 text-xs font-semibold uppercase" style={{ color: MUTED }}>
+                    <span className="h-px flex-1" style={{ background: LINE }} /> {t.or} <span className="h-px flex-1" style={{ background: LINE }} />
                   </div>
-                  {(fileName || linkedin) && <p className="mt-2 truncate text-sm" style={{ color: MUTED }}>{fileName || linkedin}</p>}
-                  <ul className="mt-6 space-y-3.5">
-                    {t.scan.map((l, i) => (
-                      <li key={l} className="flex items-center gap-3 font-medium transition-opacity" style={{ opacity: i <= scanI ? 1 : 0.3 }}>
-                        <span className="flex h-6 w-6 flex-none items-center justify-center rounded-full text-xs font-bold" style={i < scanI ? { background: RED, color: "#fff" } : { background: LINE, color: MUTED }}>
-                          {i < scanI ? "✓" : i + 1}
-                        </span>
-                        {l}
-                      </li>
-                    ))}
-                  </ul>
+                  <button
+                    type="button"
+                    onClick={() => fileRef.current?.click()}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setDrag(true);
+                    }}
+                    onDragLeave={() => setDrag(false)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setDrag(false);
+                      onFile(e.dataTransfer.files?.[0]);
+                    }}
+                    className="flex w-full items-center gap-4 rounded-2xl border-2 border-dashed px-4 py-4 text-left transition hover:bg-[#FFF4F4]"
+                    style={{ borderColor: drag ? RED : "#F3B5BB", background: drag ? SOFT : "#fff" }}
+                  >
+                    <span className="flex h-11 w-11 flex-none items-center justify-center rounded-full text-white" style={{ background: RED }} aria-hidden>
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 16V4M6 10l6-6 6 6M4 20h16" /></svg>
+                    </span>
+                    <span>
+                      <span className="block font-extrabold">{drag ? t.drop_here : lang === "es" ? "Sube tu CV" : "Upload your CV"}</span>
+                      <span className="block text-sm" style={{ color: MUTED }}>{lang === "es" ? "PDF o Word · la IA lo lee en segundos" : "PDF or Word · our AI reads it in seconds"}</span>
+                    </span>
+                  </button>
+                  <input ref={fileRef} type="file" accept=".pdf,.doc,.docx,.odt,.rtf,.txt,.pages" className="hidden" aria-label={t.upload} onChange={(e) => onFile(e.target.files?.[0])} />
+                  <div className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs font-semibold" style={{ color: MUTED }}>
+                    {(lang === "es" ? ["✓ Gratis", "✓ Sin tarjeta", "✓ 30 segundos"] : ["✓ Free", "✓ No card", "✓ 30 seconds"]).map((x) => <span key={x}>{x}</span>)}
+                  </div>
                 </div>
               )}
 
-              {step === "email" && (
-                <form onSubmit={onEmail} className="jb-in">
-                  <p className="text-sm font-bold" style={{ color: RED }}>{t.agent_on}</p>
-                  <h2 className="mt-1.5 text-[22px] font-extrabold leading-snug">{t.email_q}</h2>
-                  <label className="sr-only" htmlFor="em">Email</label>
-                  <input id="em" className={`${input} mt-4`} style={{ borderColor: LINE }} type="email" placeholder={t.email_ph} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" autoFocus />
-                  {suggestion && (
-                    <button type="button" onClick={() => setEmail(suggestion)} className="mt-2 text-sm font-semibold underline" style={{ color: RED }}>
-                      {t.did_you_mean} {suggestion}?
-                    </button>
-                  )}
-                  <button disabled={busy} className={`${btn} mt-3 w-full`} style={{ background: RED }}>{t.email_btn}</button>
+              {step === "contact" && (
+                <form onSubmit={onContact} className="jb-in">
+                  <p className="flex items-center gap-2 text-sm font-bold" style={{ color: RED }}>
+                    <span className="h-2 w-2 animate-pulse rounded-full" style={{ background: RED }} />
+                    {source === "cv"
+                      ? lang === "es" ? "La IA ya está leyendo tu CV…" : "Our AI is reading your CV…"
+                      : lang === "es" ? "Perfil recibido ✓" : "Profile received ✓"}
+                  </p>
+                  <h2 className="mt-1.5 text-[24px] font-extrabold leading-snug">{lang === "es" ? "¿A quién le buscamos trabajo?" : "Who are we finding a job for?"}</h2>
+                  <p className="mt-1 text-sm" style={{ color: MUTED }}>{lang === "es" ? "Te avisamos aquí en cuanto una empresa quiera entrevistarte." : "We'll tell you here as soon as a company wants to interview you."}</p>
+                  <div className="mt-4 space-y-2.5">
+                    <input className={input} style={{ borderColor: LINE }} placeholder={lang === "es" ? "Nombre y apellidos" : "Full name"} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" aria-label={lang === "es" ? "Nombre" : "Name"} autoFocus />
+                    <input className={input} style={{ borderColor: LINE }} type="email" placeholder={t.email_ph} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" aria-label="Email" />
+                    {suggestion && (
+                      <button type="button" onClick={() => setEmail(suggestion)} className="text-sm font-semibold underline" style={{ color: RED }}>
+                        {t.did_you_mean} {suggestion}?
+                      </button>
+                    )}
+                    <input className={input} style={{ borderColor: LINE }} type="tel" inputMode="tel" placeholder={lang === "es" ? "Teléfono (WhatsApp)" : "Phone (WhatsApp)"} value={wa} onChange={(e) => setWa(e.target.value)} autoComplete="tel" aria-label={lang === "es" ? "Teléfono" : "Phone"} />
+                  </div>
+                  <button disabled={busy} className={`${btn} mt-4 w-full text-[16px]`} style={{ background: RED }}>
+                    {lang === "es" ? "Ver mis trabajos →" : "See my jobs →"}
+                  </button>
                   <p className="mt-3 text-center text-xs" style={{ color: MUTED }}>
+                    {lang === "es" ? "Nada de spam: solo te escribimos por entrevistas. " : "No spam: we only message you about interviews. "}
                     {t.consent} <Link to="/privacy" className="underline">{t.privacy}</Link> {t.and} <Link to="/terms" className="underline">{t.terms}</Link>.
                   </p>
                 </form>
               )}
 
-              {step === "whatsapp" && (
-                <form onSubmit={onWa} className="jb-in">
-                  <h2 className="text-[22px] font-extrabold leading-snug">{t.wa_q}</h2>
-                  <p className="mt-2" style={{ color: MUTED }}>{t.wa_sub}</p>
-                  <div className="relative mt-4">
-                    <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden>
-                      <svg width="20" height="20" viewBox="0 0 24 24" fill="#25D366"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7-2.8-1.1-4.6-4-4.8-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2.1 1-2.4c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .5l-.4.6-.4.4c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.4 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.7-.1l2 1c.3.1.5.2.5.3.1.2.1.8-.1 1.3z" /></svg>
-                    </span>
-                    <label className="sr-only" htmlFor="wa">WhatsApp</label>
-                    <input id="wa" className={`${input} pl-11`} style={{ borderColor: LINE }} type="tel" inputMode="tel" value={wa} onChange={(e) => setWa(e.target.value)} autoComplete="tel" autoFocus />
-                  </div>
-                  <button className={`${btn} mt-3 w-full`} style={{ background: "#1FAF55" }}>{t.wa_btn}</button>
-                  <button type="button" onClick={() => setStep("where")} className="mt-3 w-full text-sm font-semibold underline" style={{ color: MUTED }}>
-                    {t.wa_skip}
-                  </button>
-                </form>
-              )}
-
-              {step === "where" && (
-                <form onSubmit={onWhere} className="jb-in">
-                  <h2 className="text-[22px] font-extrabold">{t.where_q}</h2>
-                  <div className="mt-4 grid grid-cols-3 gap-2" role="radiogroup">
-                    {([
-                      ["remote", `🌍 ${t.remote}`],
-                      ["cities", `📍 ${t.cities}`],
-                      ["both", t.both],
-                    ] as const).map(([k, l]) => (
-                      <button
-                        type="button"
-                        role="radio"
-                        aria-checked={mode === k}
-                        key={k}
-                        onClick={() => setMode(k)}
-                        className="rounded-xl border px-2 py-3.5 text-sm font-bold transition"
-                        style={mode === k ? { background: RED, color: "#fff", borderColor: RED } : { borderColor: LINE }}
-                      >
-                        {l}
+              {step === "predict" && (() => {
+                const reading = source === "cv" && !waited && !pv?.ready;
+                const aiRoles = (pv?.ready ? pv.roles : null) || [];
+                const first = (name || pv?.name || "").split(" ")[0];
+                if (reading)
+                  return (
+                    <div className="jb-in py-2">
+                      <div className="flex items-center gap-3">
+                        <span className="jb-pulse h-3 w-3 flex-none rounded-full" style={{ background: RED }} />
+                        <h2 className="text-[22px] font-extrabold">{lang === "es" ? `Leyendo tu CV${first ? `, ${first}` : ""}…` : `Reading your CV${first ? `, ${first}` : ""}…`}</h2>
+                      </div>
+                      {fileName && <p className="mt-1.5 truncate text-sm" style={{ color: MUTED }}>{fileName}</p>}
+                      <ul className="mt-5 space-y-3.5">
+                        {t.scan.map((l, i) => (
+                          <li key={l} className="flex items-center gap-3 font-medium transition-opacity" style={{ opacity: i <= scanI ? 1 : 0.3 }}>
+                            <span className="flex h-6 w-6 flex-none items-center justify-center rounded-full text-xs font-bold" style={i < scanI ? { background: RED, color: "#fff" } : { background: LINE, color: MUTED }}>
+                              {i < scanI ? "✓" : i + 1}
+                            </span>
+                            {l}
+                          </li>
+                        ))}
+                      </ul>
+                      <button type="button" onClick={() => setWaited(true)} className="mt-5 text-sm font-semibold underline" style={{ color: MUTED }}>
+                        {lang === "es" ? "No quiero esperar, lo elijo yo" : "Don't wait, I'll choose myself"}
                       </button>
-                    ))}
-                  </div>
-                  {mode && mode !== "remote" && (
-                    <div className="jb-in mt-3">
-                      <div className="flex flex-wrap gap-2">
-                        {cityChips.map((c) => {
-                          const on = cities.toLowerCase().split(",").map((x) => x.trim()).includes(c.toLowerCase());
+                    </div>
+                  );
+                return (
+                  <form onSubmit={onActivate} className="jb-in">
+                    {pv?.ready ? (
+                      <>
+                        <p className="text-sm font-bold" style={{ color: RED }}>✨ {lang === "es" ? "Esto es lo que buscas, según tu CV" : "Here's what you're looking for, from your CV"}</p>
+                        <h2 className="mt-1 text-[22px] font-extrabold leading-snug">{first ? `${lang === "es" ? "Hola" : "Hi"} ${first} 👋` : pv.headline}</h2>
+                        {pv.headline && first && <p className="mt-0.5 text-sm font-semibold">{pv.headline}</p>}
+                        <p className="mt-1 text-xs" style={{ color: MUTED }}>
+                          {[pv.seniority, pv.years ? `${pv.years} ${lang === "es" ? "años de experiencia" : "years' experience"}` : "", pv.location].filter(Boolean).join(" · ")}
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <h2 className="text-[22px] font-extrabold leading-snug">{lang === "es" ? `${first ? `${first}, ¿qué` : "¿Qué"} trabajo buscas?` : `${first ? `${first}, what` : "What"} job are you after?`}</h2>
+                        {source === "linkedin" && (
+                          <p className="mt-1 text-sm" style={{ color: MUTED }}>
+                            {lang === "es" ? "LinkedIn no deja leer perfiles desde fuera. Para que la IA lo adivine todo: en tu perfil pulsa Más → Guardar en PDF y " : "LinkedIn doesn't let anyone read profiles from outside. To let our AI work it all out: on your profile tap More → Save to PDF and "}
+                            <button type="button" onClick={() => fileRef.current?.click()} className="font-bold underline" style={{ color: RED }}>{lang === "es" ? "súbelo aquí" : "upload it here"}</button>.
+                          </p>
+                        )}
+                        {pv?.failed && <p className="mt-1 text-sm" style={{ color: MUTED }}>{lang === "es" ? "No hemos podido leer tu CV. Dinos el puesto y seguimos." : "We couldn't read your CV. Tell us the role and we'll carry on."}</p>}
+                      </>
+                    )}
+
+                    <p className="mt-4 text-sm font-bold">{aiRoles.length ? (lang === "es" ? "Puestos que te proponemos" : "Roles we suggest") : lang === "es" ? "Puesto" : "Role"}</p>
+                    {aiRoles.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {aiRoles.slice(0, 6).map((r) => {
+                          const on = picked.includes(r);
                           return (
-                            <button type="button" key={c} onClick={() => toggleCity(c)} className={chip(on)} style={on ? { background: INK, borderColor: INK } : { borderColor: LINE }}>
-                              {c}
+                            <button type="button" key={r} onClick={() => togglePick(r)} className={chip(on)} style={on ? { background: RED, borderColor: RED } : { borderColor: LINE }} aria-pressed={on}>
+                              {on ? "✓ " : "+ "}{r}
                             </button>
                           );
                         })}
                       </div>
-                      <CitySearch
-                        lang={lang}
-                        className="mt-2.5"
-                        onPick={(c) => {
+                    )}
+                    <input className={`${input} mt-2`} style={{ borderColor: LINE }} placeholder={aiRoles.length ? (lang === "es" ? "¿Otro puesto? Escríbelo (opcional)" : "Another role? Type it (optional)") : t.role_ph} value={role} onChange={(e) => setRole(e.target.value)} aria-label={t.role_q} />
+
+                    <p className="mt-4 text-sm font-bold">{t.where_q}</p>
+                    <div className="mt-2 grid grid-cols-3 gap-2" role="radiogroup">
+                      {([["remote", `🌍 ${t.remote}`], ["cities", `📍 ${t.cities}`], ["both", t.both]] as const).map(([k, l]) => (
+                        <button type="button" role="radio" aria-checked={mode === k} key={k} onClick={() => setMode(k)} className="rounded-xl border px-2 py-3 text-sm font-bold transition" style={mode === k ? { background: INK, color: "#fff", borderColor: INK } : { borderColor: LINE }}>
+                          {l}
+                        </button>
+                      ))}
+                    </div>
+                    {mode && mode !== "remote" && (
+                      <div className="jb-in mt-2.5">
+                        <div className="flex flex-wrap gap-2">
+                          {cityChips.map((c) => {
+                            const on = cities.toLowerCase().split(",").map((x) => x.trim()).includes(c.toLowerCase());
+                            return (
+                              <button type="button" key={c} onClick={() => toggleCity(c)} className={chip(on)} style={on ? { background: INK, borderColor: INK } : { borderColor: LINE }}>
+                                {c}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <CitySearch lang={lang} className="mt-2" onPick={(c) => {
                           if (!cities.toLowerCase().split(",").map((x) => x.trim()).includes(c.name.toLowerCase())) toggleCity(c.name);
                           if (c.cc && !cityCc) setCityCc(c.cc);
-                        }}
-                      />
-                    </div>
-                  )}
-                  <button className={`${btn} mt-4 w-full`} style={{ background: RED }}>{lang === "es" ? "Continuar →" : "Continue →"}</button>
-                </form>
-              )}
+                        }} />
+                      </div>
+                    )}
 
-              {step === "role" && (
-                <form onSubmit={onRole} className="jb-in">
-                  <h2 className="text-[22px] font-extrabold">{t.role_q}</h2>
-                  <input className={`${input} mt-4`} style={{ borderColor: LINE }} placeholder={t.role_ph} value={role} onChange={(e) => setRole(e.target.value)} aria-label={t.role_q} autoFocus />
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {t.seniority.map((s) => (
-                      <button type="button" key={s} onClick={() => setSeniority(seniority === s ? "" : s)} className={chip(seniority === s)} style={seniority === s ? { background: INK, borderColor: INK } : { borderColor: LINE }}>
-                        {s}
-                      </button>
-                    ))}
-                  </div>
-                  <p className="mt-5 text-sm font-bold">{lang === "es" ? "¿En qué idiomas puedes trabajar?" : "Which languages can you work in?"}</p>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {LANGS.map(([k, l]) => {
-                      const on = langs.includes(k);
-                      return (
-                        <button type="button" key={k} onClick={() => setLangs(on ? langs.filter((x) => x !== k) : [...langs, k])} className={chip(on)} style={on ? { background: INK, borderColor: INK } : { borderColor: LINE }} aria-pressed={on}>
-                          {on ? "✓ " : ""}{l}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <button disabled={busy} className={`${btn} mt-4 w-full`} style={{ background: RED }}>{t.activate}</button>
-                  <p className="mt-2 text-center text-xs leading-relaxed" style={{ color: MUTED }}>
-                    {lang === "es"
-                      ? "Al activar, autorizas a Jobersity a enviar tu CV y tu candidatura a las ofertas que encajen contigo. Puedes pararlo cuando quieras."
-                      : "By activating, you authorise Jobersity to send your CV and application to jobs that fit you. You can stop it anytime."}
-                  </p>
-                </form>
-              )}
+                    <details className="mt-3 text-sm" open={!pv?.ready}>
+                      <summary className="cursor-pointer select-none font-bold">{lang === "es" ? "Nivel e idiomas" : "Level & languages"}{langs.length ? <span className="font-normal" style={{ color: MUTED }}> · {[seniority, langs.join(", ").toUpperCase()].filter(Boolean).join(" · ")}</span> : null}</summary>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {t.seniority.map((x) => (
+                          <button type="button" key={x} onClick={() => setSeniority(seniority === x ? "" : x)} className={chip(seniority === x)} style={seniority === x ? { background: INK, borderColor: INK } : { borderColor: LINE }}>{x}</button>
+                        ))}
+                      </div>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {LANGS.map(([k, l]) => {
+                          const on = langs.includes(k);
+                          return (
+                            <button type="button" key={k} onClick={() => setLangs(on ? langs.filter((x) => x !== k) : [...langs, k])} className={chip(on)} style={on ? { background: INK, borderColor: INK } : { borderColor: LINE }} aria-pressed={on}>
+                              {on ? "✓ " : ""}{l}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </details>
+
+                    {preview && preview.length > 0 && (
+                      <div className="mt-4 rounded-2xl p-3" style={{ background: SOFT }}>
+                        <p className="text-xs font-extrabold uppercase tracking-wide" style={{ color: RED }}>{lang === "es" ? "Trabajos reales para ti, ahora mismo" : "Real jobs for you, right now"}</p>
+                        <div className="mt-2 space-y-1.5">
+                          {preview.slice(0, 3).map((j) => (
+                            <div key={j.id} className="rounded-xl bg-white px-3 py-2">
+                              <p className="truncate text-sm font-bold">{j.title}</p>
+                              <p className="truncate text-xs" style={{ color: MUTED }}>{[j.company, j.location, j.remote ? t.remote : "", (j.salary || "").replace(/\d{4,}/g, (n) => `${Math.round(Number(n) / 1000)}k`).replace(/\/(año|year)/i, "")].filter(Boolean).join(" · ")}</p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    <button disabled={busy} className={`${btn} mt-4 w-full text-[16px]`} style={{ background: RED }}>
+                      🌙 {lang === "es" ? "Activar mi agente: buscad mientras duermo" : "Activate my agent: search while I sleep"}
+                    </button>
+                    <p className="mt-2 text-center text-xs leading-relaxed" style={{ color: MUTED }}>
+                      {lang === "es"
+                        ? "Al activar, autorizas a Jobersity a enviar un CV adaptado y tu candidatura a las ofertas que encajen contigo. Lo paras cuando quieras."
+                        : "By activating, you authorise Jobersity to send a tailored CV and your application to jobs that fit you. Stop it anytime."}
+                    </p>
+                  </form>
+                );
+              })()}
 
               {step === "done" && (
                 <div className="jb-in text-center">

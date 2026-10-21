@@ -267,3 +267,13 @@ export async function profileReady(id: string): Promise<{ ready: boolean; pendin
 export async function b2bLead(p: Record<string, unknown>): Promise<boolean> {
   return Boolean(await call<boolean>("jb_b2b_lead", { p: { ...p, utm: utm() } }));
 }
+
+// Alta: lo que la IA ha sacado del CV (puestos, nivel, sitio, idiomas) para proponérselo al usuario
+export type ProfilePreview = {
+  ready: boolean; pending: boolean; failed: boolean;
+  name?: string | null; headline?: string | null; summary?: string | null; roles?: string[] | null; skills?: string[] | null;
+  seniority?: string | null; years?: number | null; location?: string | null; languages?: string[] | null; industries?: string[] | null;
+};
+export async function profilePreview(id: string): Promise<ProfilePreview | null> {
+  return call<ProfilePreview>("jb_profile_preview", { p_id: id });
+}
