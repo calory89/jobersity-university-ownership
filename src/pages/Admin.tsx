@@ -677,6 +677,7 @@ function Resumen({ stats, call, onDone }: { stats: Stats; call: Call; onDone: (m
 
       <AiCard call={call} onDone={onDone} />
       <EmailCard call={call} onDone={onDone} />
+      <LinkedinCard call={call} onDone={onDone} />
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="rounded-2xl border bg-white p-5" style={{ borderColor: LINE }}>
@@ -889,6 +890,66 @@ function EmailCard({ call, onDone }: { call: Call; onDone: (m: string) => void }
         <button disabled={busy} className="rounded-xl px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60" style={{ background: RED }}>{busy ? "Guardando…" : "Guardar"}</button>
       </form>
       <p className="mt-2 text-xs" style={{ color: MUTED }}>Crea la clave en resend.com → API Keys, con permiso «Sending access» y dominio jobersity.com. Se guarda cifrada.</p>
+    </div>
+  );
+}
+
+function LinkedinCard({ call, onDone }: { call: Call; onDone: (m: string) => void }) {
+  const [st, setSt] = useState<Record<string, any> | null>(null);
+  const [key, setKey] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(() => call<Record<string, any>>("jb_admin_linkedin_status").then(setSt).catch(() => null), [call]);
+  useEffect(() => {
+    load();
+  }, [load]);
+  return (
+    <div className="rounded-2xl border bg-white p-5" style={{ borderColor: LINE }}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="font-extrabold">🔗 Lector de LinkedIn (Apify)</h3>
+        {st && (
+          <span className="rounded-full px-2.5 py-1 text-xs font-bold" style={st.configured ? { background: "#DCFCE7", color: "#166534" } : { background: SOFT, color: RED }}>
+            {st.configured ? `Conectado · clave ••••${st.last4 || ""}` : "Sin clave"}
+          </span>
+        )}
+      </div>
+      <p className="mt-2 text-sm leading-relaxed" style={{ color: MUTED }}>
+        Lee el perfil público de quien pega su LinkedIn en el alta (0,004 $ por perfil). Solo después de dejar email y teléfono, 1 por usuario, 1 por email al día, 3 por IP al día, sin emails desechables, caché de 30 días por perfil y tope global de {st?.daily_cap ?? 80}/día y {st?.monthly_cap ?? 1200}/mes (máx. ~5 $/mes).
+      </p>
+      {st && (
+        <div className="mt-3 grid grid-cols-3 gap-2 text-sm">
+          {[["Hoy", st.today], ["Este mes", st.month], ["Gasto mes", `${Number(st.month_usd || 0).toFixed(2)} $`]].map(([k, v]) => (
+            <div key={String(k)} className="rounded-xl p-2.5" style={{ background: "#F9FAFB" }}>
+              <div className="text-[11px] font-bold uppercase" style={{ color: MUTED }}>{k}</div>
+              <div className="font-extrabold">{String(v ?? 0)}</div>
+            </div>
+          ))}
+        </div>
+      )}
+      {st?.by_status && Object.keys(st.by_status).length > 0 && (
+        <p className="mt-2 text-xs" style={{ color: MUTED }}>Últimos 30 días: {Object.entries(st.by_status).map(([k, v]) => `${k} ${v}`).join(" · ")}</p>
+      )}
+      <form
+        className="mt-4 flex flex-col gap-2 sm:flex-row"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (!key.trim()) return;
+          setBusy(true);
+          try {
+            await call("jb_admin_set_apify_key", { p_key: key.trim() });
+            setKey("");
+            onDone("Clave de Apify guardada ✓");
+            load();
+          } catch (x) {
+            onDone((x as Error).message);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <input className="flex-1 rounded-xl border px-3 py-2.5" style={{ borderColor: LINE }} type="password" autoComplete="off" placeholder={st?.configured ? "Pega un token nuevo para cambiarlo (apify_api_…)" : "Pega aquí tu token de Apify (apify_api_…)"} value={key} onChange={(e) => setKey(e.target.value)} />
+        <button disabled={busy} className="rounded-xl px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60" style={{ background: RED }}>{busy ? "Guardando…" : "Guardar"}</button>
+      </form>
+      <p className="mt-2 text-xs" style={{ color: MUTED }}>Token en console.apify.com → Settings → API &amp; Integrations. Se guarda cifrado. Pon también un tope de gasto en Apify (Billing → Limits).</p>
     </div>
   );
 }

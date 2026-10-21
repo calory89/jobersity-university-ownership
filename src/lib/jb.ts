@@ -1,9 +1,10 @@
 // Jobersity — capa mínima contra Lovable Cloud (Supabase) sin dependencias.
 // La clave anon es pública por diseño: solo puede llamar a jb_save_lead / jb_count
 // y subir ficheros al bucket privado "cvs". No puede leer nada.
-export const SB_URL = "https://nhukaoufssgeyqtwfclt.supabase.co";
+// Supabase compartido (esquema jobersity) detrás del proxy de Cloudflare /__sb/jobersity (desde 20-oct-2026)
+export const SB_URL = "https://jobersity.com/__sb/jobersity";
 export const SB_ANON =
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5odWthb3Vmc3NnZXlxdHdmY2x0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA4NjQ3MDgsImV4cCI6MjEwNjQ0MDcwOH0.hlMhvpXwRPU-Yaou9GfvQ661Bs-FnnWFrv_1S76kBUM";
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im95a2NzbWV4dGNscGRudWdpeHF6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIzOTMzNjYsImV4cCI6MjEwNzk2OTM2Nn0.n4lmkzPgZe64B18altwRMYFiQrLQ2Quqg9uV9SoJhAw";
 
 const H = { apikey: SB_ANON, Authorization: `Bearer ${SB_ANON}` };
 
@@ -276,4 +277,12 @@ export type ProfilePreview = {
 };
 export async function profilePreview(id: string): Promise<ProfilePreview | null> {
   return call<ProfilePreview>("jb_profile_preview", { p_id: id });
+}
+
+// Lector de LinkedIn: tras el paso de contacto se pide leer el perfil público (1 por usuario, con topes antiabuso)
+export async function linkedinRequest(id: string, url: string): Promise<{ ok: boolean; reason?: string } | null> {
+  return call("jb_linkedin_request", { p_id: id, p_url: url });
+}
+export async function linkedinStatus(id: string): Promise<{ status: string | null } | null> {
+  return call("jb_linkedin_status", { p_id: id });
 }

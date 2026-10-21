@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { saveLeadSafe, uploadCv, utm, leadCount, flushPending, leadId, queueCvForAi, publicStats, firstMatches, track, profilePreview, searchJobs, ProfilePreview, PubJob } from "@/lib/jb";
+import { saveLeadSafe, uploadCv, utm, leadCount, flushPending, leadId, queueCvForAi, publicStats, firstMatches, track, profilePreview, searchJobs, ProfilePreview, PubJob, linkedinRequest, linkedinStatus } from "@/lib/jb";
 import DemoSearch from "@/components/DemoSearch";
 import RealHomes from "@/components/RealHomes";
 import { WISE_PRO_URL } from "@/lib/auth";
@@ -67,6 +67,9 @@ export default function Index({ forced }: { forced?: Lang }) {
   const [waited, setWaited] = useState(false);
   const [picked, setPicked] = useState<string[]>(Array.isArray(saved.picked) ? (saved.picked as string[]) : []);
   const [preview, setPreview] = useState<PubJob[] | null>(null);
+  const [liOk, setLiOk] = useState(Boolean(saved.liOk));
+  const [pollKey, setPollKey] = useState(0);
+  const [pasted, setPasted] = useState("");
   const [email, setEmail] = useState((saved.email as string) || "");
   const [wa, setWa] = useState((saved.wa as string) || `${DIAL[country] || "+34"} `);
   const [waGiven, setWaGiven] = useState(Boolean(saved.waGiven));
@@ -128,11 +131,11 @@ export default function Index({ forced }: { forced?: Lang }) {
   // guardar progreso para retomar
   useEffect(() => {
     try {
-      localStorage.setItem(FLOW_KEY, JSON.stringify({ step, plan, fileName, email, wa, waGiven, mode, cities, role, seniority, proAsked, langs, cityCc, name, source, picked }));
+      localStorage.setItem(FLOW_KEY, JSON.stringify({ step, plan, fileName, email, wa, waGiven, mode, cities, role, seniority, proAsked, langs, cityCc, name, source, picked, liOk }));
     } catch {
       /* nada */
     }
-  }, [step, plan, fileName, email, wa, waGiven, mode, cities, role, seniority, proAsked, langs, cityCc, name, source, picked]);
+  }, [step, plan, fileName, email, wa, waGiven, mode, cities, role, seniority, proAsked, langs, cityCc, name, source, picked, liOk]);
 
   // al terminar el alta, enseñar las primeras ofertas en cuanto el motor las encuentra (se busca en segundo plano)
   useEffect(() => {
@@ -174,9 +177,15 @@ export default function Index({ forced }: { forced?: Lang }) {
     };
     const tick = async () => {
       if (stop) return;
-      const d = source === "cv" ? await profilePreview(leadId()) : null;
+      const reads = source === "cv" || (source === "linkedin" && liOk);
+      const d = reads ? await profilePreview(leadId()) : null;
       if (d) apply(d);
-      if (source !== "cv" || d?.ready || d?.failed || ++tries > 40) {
+      let liDead = false;
+      if (source === "linkedin" && liOk && !d?.ready && tries % 4 === 3) {
+        const ls = await linkedinStatus(leadId());
+        liDead = ["empty", "error", "blocked"].includes(ls?.status || "");
+      }
+      if (!reads || d?.ready || d?.failed || liDead || ++tries > (source === "linkedin" ? 64 : 40)) {
         setWaited(true);
         return;
       }
@@ -188,7 +197,7 @@ export default function Index({ forced }: { forced?: Lang }) {
       clearInterval(iv);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, source]);
+  }, [step, source, liOk, pollKey]);
 
   // trabajos reales de ejemplo para lo que ha elegido (en vivo, sin esperar al motor)
   const firstPick = picked[0] || role.trim();
@@ -263,8 +272,28 @@ export default function Index({ forced }: { forced?: Lang }) {
     setWaGiven(true);
     await saveLeadSafe({ name: n, email: v, whatsapp: digits, consent: true, last_step: "contact" });
     track("step_contact");
+    if (source === "linkedin" && linkedin) {
+      const r = await linkedinRequest(leadId(), linkedin);
+      setLiOk(Boolean(r?.ok));
+      setWaited(!r?.ok);
+      track("linkedin_read", { ok: Boolean(r?.ok), reason: r?.reason });
+    }
     setBusy(false);
     setStep("predict");
+  }
+
+  async function onPasteProfile(txt: string) {
+    const v = txt.trim();
+    if (v.length < 200) return setErr(lang === "es" ? "Pega el texto completo de tu perfil (todo lo que sale al seleccionar la página)." : "Paste your whole profile text (everything you get when you select the page).");
+    setErr("");
+    const ok = await queueCvForAi(new File([v.slice(0, 60000)], "linkedin-perfil.txt", { type: "text/plain" }));
+    if (!ok) return setErr(lang === "es" ? "Demasiados intentos. Prueba en un rato o sube tu CV." : "Too many tries. Try again later or upload your CV.");
+    track("linkedin_paste");
+    setSource("cv");
+    setPv(null);
+    setPicked([]);
+    setWaited(false);
+    setPollKey((x) => x + 1);
   }
 
   function togglePick(r: string) {
@@ -547,7 +576,7 @@ export default function Index({ forced }: { forced?: Lang }) {
               )}
 
               {step === "predict" && (() => {
-                const reading = source === "cv" && !waited && !pv?.ready;
+                const reading = (source === "cv" || (source === "linkedin" && liOk)) && !waited && !pv?.ready;
                 const aiRoles = (pv?.ready ? pv.roles : null) || [];
                 const first = (name || pv?.name || "").split(" ")[0];
                 if (reading)
@@ -555,9 +584,10 @@ export default function Index({ forced }: { forced?: Lang }) {
                     <div className="jb-in py-2">
                       <div className="flex items-center gap-3">
                         <span className="jb-pulse h-3 w-3 flex-none rounded-full" style={{ background: RED }} />
-                        <h2 className="text-[22px] font-extrabold">{lang === "es" ? `Leyendo tu CV${first ? `, ${first}` : ""}…` : `Reading your CV${first ? `, ${first}` : ""}…`}</h2>
+                        <h2 className="text-[22px] font-extrabold">{source === "linkedin" ? (lang === "es" ? `Leyendo tu LinkedIn${first ? `, ${first}` : ""}…` : `Reading your LinkedIn${first ? `, ${first}` : ""}…`) : lang === "es" ? `Leyendo tu CV${first ? `, ${first}` : ""}…` : `Reading your CV${first ? `, ${first}` : ""}…`}</h2>
                       </div>
-                      {fileName && <p className="mt-1.5 truncate text-sm" style={{ color: MUTED }}>{fileName}</p>}
+                      {(source === "linkedin" ? linkedin : fileName) && <p className="mt-1.5 truncate text-sm" style={{ color: MUTED }}>{source === "linkedin" ? linkedin.replace(/^https?:\/\/(www\.)?/, "") : fileName}</p>}
+                      {source === "linkedin" && <p className="mt-1 text-xs" style={{ color: MUTED }}>{lang === "es" ? "Tarda entre 30 segundos y 2 minutos." : "Takes 30 seconds to 2 minutes."}</p>}
                       <ul className="mt-5 space-y-3.5">
                         {t.scan.map((l, i) => (
                           <li key={l} className="flex items-center gap-3 font-medium transition-opacity" style={{ opacity: i <= scanI ? 1 : 0.3 }}>
@@ -588,10 +618,31 @@ export default function Index({ forced }: { forced?: Lang }) {
                       <>
                         <h2 className="text-[22px] font-extrabold leading-snug">{lang === "es" ? `${first ? `${first}, ¿qué` : "¿Qué"} trabajo buscas?` : `${first ? `${first}, what` : "What"} job are you after?`}</h2>
                         {source === "linkedin" && (
-                          <p className="mt-1 text-sm" style={{ color: MUTED }}>
-                            {lang === "es" ? "LinkedIn no deja leer perfiles desde fuera. Para que la IA lo adivine todo: en tu perfil pulsa Más → Guardar en PDF y " : "LinkedIn doesn't let anyone read profiles from outside. To let our AI work it all out: on your profile tap More → Save to PDF and "}
-                            <button type="button" onClick={() => fileRef.current?.click()} className="font-bold underline" style={{ color: RED }}>{lang === "es" ? "súbelo aquí" : "upload it here"}</button>.
-                          </p>
+                          <div className="mt-2 rounded-2xl border p-3" style={{ borderColor: LINE }}>
+                            <p className="text-sm font-bold">{lang === "es" ? "Hazlo en 10 segundos: pega tu perfil" : "Do it in 10 seconds: paste your profile"}</p>
+                            <p className="mt-0.5 text-xs" style={{ color: MUTED }}>
+                              {lang === "es" ? "Abre tu perfil de LinkedIn, selecciona todo (Ctrl+A o ⌘A), copia y pégalo aquí. La IA adivina el resto." : "Open your LinkedIn profile, select all (Ctrl+A or ⌘A), copy and paste it here. Our AI works out the rest."}
+                            </p>
+                            <textarea
+                              className={`${input} mt-2 h-20 resize-none text-sm`}
+                              style={{ borderColor: LINE }}
+                              placeholder={lang === "es" ? "Pega aquí el texto de tu perfil…" : "Paste your profile text here…"}
+                              value={pasted}
+                              onChange={(e) => setPasted(e.target.value)}
+                              onPaste={(e) => {
+                                const v = e.clipboardData.getData("text");
+                                if (v.trim().length >= 200) {
+                                  e.preventDefault();
+                                  setPasted(v);
+                                  onPasteProfile(v);
+                                }
+                              }}
+                            />
+                            <div className="mt-1.5 flex items-center justify-between gap-2 text-xs">
+                              <button type="button" onClick={() => fileRef.current?.click()} className="font-bold underline" style={{ color: RED }}>{lang === "es" ? "o sube tu CV / PDF de LinkedIn" : "or upload your CV / LinkedIn PDF"}</button>
+                              {pasted.trim().length > 0 && <button type="button" onClick={() => onPasteProfile(pasted)} className="rounded-lg px-3 py-1.5 font-bold text-white" style={{ background: INK }}>{lang === "es" ? "Leer perfil" : "Read profile"}</button>}
+                            </div>
+                          </div>
                         )}
                         {pv?.failed && <p className="mt-1 text-sm" style={{ color: MUTED }}>{lang === "es" ? "No hemos podido leer tu CV. Dinos el puesto y seguimos." : "We couldn't read your CV. Tell us the role and we'll carry on."}</p>}
                       </>
