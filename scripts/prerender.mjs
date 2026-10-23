@@ -1,0 +1,254 @@
+// Jobersity — prerender después de `vite build`.
+//
+// La web es una SPA: sin esto, Google, LinkedIn o WhatsApp reciben un <div id="root"> vacío.
+// Este script escribe un index.html por cada página pública (dist/empleo/marketing-en-madrid/index.html…)
+// con su título, descripción, canonical, hreflang, Open Graph, datos estructurados y el contenido
+// principal en HTML. Al cargar, React sustituye ese contenido por la página interactiva.
+//
+// También genera dist/sitemap.xml con fechas reales y las ofertas activas.
+// Nunca rompe el build: si algo falla (p. ej. sin red), avisa y deja la SPA como estaba.
+
+import { build } from "esbuild";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const DIST = path.join(ROOT, "dist");
+const SITE = "https://jobersity.com";
+const TODAY = new Date().toISOString().slice(0, 10);
+const LEGAL_DATE = "2026-10-23";
+
+const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+// Carga módulos TypeScript del proyecto (textos, lista de páginas, configuración) sin duplicarlos aquí
+async function loadTs(entry) {
+  const out = await build({ entryPoints: [path.join(ROOT, entry)], bundle: true, platform: "node", format: "esm", write: false, logLevel: "silent", alias: { "@": path.join(ROOT, "src") }, define: { "import.meta.env": "{}" } });
+  const tmp = path.join(ROOT, "node_modules", ".prerender", `${path.basename(entry)}.${Date.now()}.mjs`);
+  await fs.mkdir(path.dirname(tmp), { recursive: true });
+  await fs.writeFile(tmp, out.outputFiles[0].text);
+  return import(pathToFileURL(tmp).href);
+}
+
+async function rpc(fn, body, ms = 8000) {
+  const { SB_URL, SB_ANON } = rpc.cfg;
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), ms);
+  try {
+    const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, {
+      method: "POST",
+      headers: { apikey: SB_ANON, Authorization: `Bearer ${SB_ANON}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: ctl.signal,
+    });
+    return r.ok ? await r.json() : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+async function pool(items, n, fn) {
+  const out = new Array(items.length);
+  let i = 0;
+  await Promise.all(
+    Array.from({ length: n }, async () => {
+      while (i < items.length) {
+        const k = i++;
+        out[k] = await fn(items[k], k);
+      }
+    }),
+  );
+  return out;
+}
+
+function page(tpl, { lang, title, desc, path: p, alt, image, ld, body, noindex }) {
+  let h = tpl;
+  h = h.replace(/<html lang="[^"]*">/, `<html lang="${lang}">`);
+  h = h.replace(/<title>[\s\S]*?<\/title>/, `<title>${esc(title)}</title>`);
+  h = h.replace(/<meta name="description" content="[^"]*"\s*\/?>/, `<meta name="description" content="${esc(desc)}" />`);
+  h = h.replace(/<meta name="robots" content="[^"]*"\s*\/?>/, `<meta name="robots" content="${noindex ? "noindex, follow" : "index, follow, max-image-preview:large"}" />`);
+  // canonical y hreflang de esta página (se quitan los de la plantilla)
+  h = h.replace(/\s*<link rel="canonical"[^>]*>/g, "").replace(/\s*<link rel="alternate" hreflang[^>]*>/g, "");
+  const links = [`<link rel="canonical" href="${SITE}${p}" />`, ...Object.entries(alt || {}).map(([hl, ap]) => `<link rel="alternate" hreflang="${hl}" href="${SITE}${ap}" />`)];
+  h = h.replace("</title>", `</title>\n    ${links.join("\n    ")}`);
+  const img = image || `${SITE}/${lang === "es" ? "og-es.png" : "og-en.png"}`;
+  const og = {
+    "og:url": `${SITE}${p}`, "og:title": title, "og:description": desc, "og:image": img,
+    "og:locale": lang === "es" ? "es_ES" : "en_GB", "og:locale:alternate": lang === "es" ? "en_GB" : "es_ES",
+  };
+  for (const [k, v] of Object.entries(og)) h = h.replace(new RegExp(`<meta property="${k}" content="[^"]*"\\s*/?>`), `<meta property="${k}" content="${esc(v)}" />`);
+  for (const [k, v] of Object.entries({ "twitter:title": title, "twitter:description": desc, "twitter:image": img })) h = h.replace(new RegExp(`<meta name="${k}" content="[^"]*"\\s*/?>`), `<meta name="${k}" content="${esc(v)}" />`);
+  if (ld) h = h.replace("</head>", `  <script type="application/ld+json" id="jb-ld">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>\n  </head>`);
+  h = h.replace('<div id="root"></div>', `<div id="root"><div class="jb-pre" style="max-width:960px;margin:0 auto;padding:32px 16px;font-family:Inter,system-ui,sans-serif;color:#111827;line-height:1.5">${body}</div></div>`);
+  return h;
+}
+
+// /empleo/marketing → dist/empleo/marketing.html: los hosting estáticos (Cloudflare Pages, Netlify…)
+// lo sirven en /empleo/marketing sin redirigir a una URL con barra final.
+async function write(p, html) {
+  const file = path.join(DIST, `${p.replace(/^\//, "")}.html`);
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await fs.writeFile(file, html);
+}
+
+const nav = (lang) => {
+  const es = lang === "es";
+  const L = es
+    ? [["/es", "Inicio"], ["/empleos", "Ofertas de empleo"], ["/nota-cv", "Nota de tu CV"], ["/precios", "Precios"], ["/empresas", "Para empresas"], ["/ayuda", "Ayuda"]]
+    : [["/en", "Home"], ["/jobs", "Jobs"], ["/cv-score", "CV score"], ["/pricing", "Pricing"], ["/business", "For companies"], ["/help", "Help"]];
+  return `<nav aria-label="Jobersity">${L.map(([h, t]) => `<a href="${h}" style="margin-right:14px">${esc(t)}</a>`).join("")}</nav>`;
+};
+const cta = (lang, role) => `<p><a href="${lang === "es" ? "/es" : "/en"}${role ? `?role=${encodeURIComponent(role)}` : ""}#empezar" style="display:inline-block;background:#E8192C;color:#fff;font-weight:700;padding:12px 20px;border-radius:12px;text-decoration:none">${lang === "es" ? "Sube tu CV gratis" : "Upload your CV free"}</a></p>`;
+
+async function main() {
+  const tplPath = path.join(DIST, "index.html");
+  const tpl = await fs.readFile(tplPath, "utf8");
+  const { T } = await loadTs("src/lib/i18n.ts");
+  const { SEO_PAGES } = await loadTs("src/lib/seo-pages.ts");
+  const { CONFIG } = await loadTs("src/config.ts");
+  const jb = await fs.readFile(path.join(ROOT, "src/lib/jb.ts"), "utf8");
+  rpc.cfg = { SB_URL: jb.match(/SB_URL = "([^"]+)"/)[1], SB_ANON: jb.match(/"(eyJ[^"]+)"/)[1] };
+
+  const urls = []; // [path, lastmod, alt]
+  const add = (p, lastmod = TODAY, alt) => urls.push([p, lastmod, alt]);
+
+  // ---- portada ----
+  for (const lang of ["es", "en"]) {
+    const t = T[lang];
+    const body = [
+      nav(lang),
+      `<h1 style="font-size:40px;line-height:1.1">${esc(t.h1a)} ${esc(t.h1b)}</h1>`,
+      `<p>${esc(t.sub)}</p>`,
+      `<ul>${t.bullets.map((b) => `<li>${esc(b)}</li>`).join("")}</ul>`,
+      cta(lang),
+      `<h2>${esc(t.how_t)}</h2><ol>${t.how.map(([h, d]) => `<li><b>${esc(h)}.</b> ${esc(d)}</li>`).join("")}</ol>`,
+      `<h2>${esc(t.price_t)}</h2><p><b>${esc(t.free)} · 0 €</b>: ${t.free_list.map(esc).join(" · ")}</p><p><b>Pro · ${CONFIG.proPriceEur} € ${esc(t.per_month)}</b>: ${t.pro_list.map(esc).join(" · ")} · ${esc(t.pro_guarantee)}</p>`,
+      `<h2>${esc(t.faq_t)}</h2>${t.faq.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join("")}`,
+    ].join("\n");
+    const ld = { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: t.faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) };
+    const title = lang === "es" ? "Jobersity · Entrevistas de trabajo mientras duermes" : "Jobersity · Land job interviews while you sleep";
+    const alt = { es: "/es", en: "/en", "x-default": "/" };
+    await write(`/${lang}`, page(tpl, { lang, title, desc: t.sub, path: `/${lang}`, alt, ld, body }));
+    add(`/${lang}`, TODAY, alt);
+    if (lang === "es") {
+      // la raíz sirve también de plantilla para rutas privadas (/panel, /oferta…): sin canonical fijo
+      let root = page(tpl, { lang, title, desc: t.sub, path: "/", alt, ld, body });
+      root = root.replace(/\s*<link rel="canonical"[^>]*>/, "").replace(/\s*<link rel="alternate" hreflang[^>]*>/g, "");
+      await fs.writeFile(tplPath, root);
+      add("/", TODAY, alt);
+    }
+  }
+
+  // ---- páginas de empleo: datos reales de hoy ----
+  const results = await pool(SEO_PAGES, 6, (p) => rpc("jb_search_jobs", { p_q: p.q, p_where: p.w, p_limit: 30 }));
+  const online = results.some((r) => Array.isArray(r) && r.length);
+  const offerIds = new Map();
+  const year = new Date().getFullYear();
+  for (const [i, p] of SEO_PAGES.entries()) {
+    const es = p.l === "es";
+    const base = es ? "/empleo/" : "/jobs/";
+    const jobs = (Array.isArray(results[i]) ? results[i] : []).filter((j) => !j.posted_at || Date.now() - new Date(j.posted_at).getTime() < 45 * 86400000);
+    const where = p.city ? (es ? ` en ${p.city}` : ` in ${p.city}`) : "";
+    const h1 = p.city ? (es ? `Empleo de ${p.role} en ${p.city}` : `${p.role} jobs in ${p.city}`) : es ? `Ofertas de empleo de ${p.role}` : `${p.role} jobs`;
+    const n = jobs.length;
+    const title = online
+      ? es ? `${n} ofertas de ${p.role}${where} (${year}) | Jobersity` : `${n} ${p.role} jobs${where} (${year}) | Jobersity`
+      : `${h1} | Jobersity`;
+    const desc = es
+      ? `${online ? `${n} ofertas` : "Ofertas"} de ${p.role}${where} publicadas recientemente. Sube tu CV y tu agente de Jobersity aplica por ti y te prepara la entrevista con IA.`
+      : `${online ? `${n} recent` : "Recent"} ${p.role} jobs${where}. Upload your CV and your Jobersity agent applies for you and preps your interview with AI.`;
+    const list = jobs
+      .map((j) => {
+        const meta = [j.company, j.location, j.remote ? (es ? "Remoto" : "Remote") : "", j.salary].filter(Boolean).map(esc).join(" · ");
+        const linkable = j.source !== "adzuna";
+        if (linkable) offerIds.set(j.id, j.posted_at ? j.posted_at.slice(0, 10) : TODAY);
+        return `<li>${linkable ? `<a href="/oferta/${j.id}">${esc(j.title)}</a>` : esc(j.title)} — ${meta}</li>`;
+      })
+      .join("");
+    const related = SEO_PAGES.filter((x) => x.l === p.l && x.s !== p.s && (x.q === p.q || (p.w && x.w === p.w))).map((x) => `<a href="${base}${x.s}" style="margin-right:10px">${esc(x.city ? `${x.role} · ${x.city}` : x.role)}</a>`).join("");
+    const body = [
+      nav(p.l),
+      `<p><a href="${es ? "/empleos" : "/jobs"}">${es ? "Ofertas" : "Jobs"}</a> › ${esc(p.role)}${p.city ? ` › ${esc(p.city)}` : ""}</p>`,
+      `<h1>${esc(h1)}</h1>`,
+      `<p>${esc(desc)}</p>`,
+      cta(p.l, p.role),
+      list ? `<ul>${list}</ul>` : "",
+      related ? `<h2>${es ? "Búsquedas relacionadas" : "Related searches"}</h2><p>${related}</p>` : "",
+    ].join("\n");
+    const ld = {
+      "@context": "https://schema.org",
+      "@graph": [
+        { "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: es ? "Ofertas" : "Jobs", item: `${SITE}${es ? "/empleos" : "/jobs"}` }, { "@type": "ListItem", position: 2, name: h1, item: `${SITE}${base}${p.s}` }] },
+        { "@type": "ItemList", name: h1, itemListElement: jobs.filter((j) => j.source !== "adzuna").slice(0, 20).map((j, k) => ({ "@type": "ListItem", position: k + 1, url: `${SITE}/oferta/${j.id}`, name: j.title })) },
+      ],
+    };
+    const empty = online && n === 0;
+    await write(`${base}${p.s}`, page(tpl, { lang: p.l, title, desc, path: `${base}${p.s}`, alt: { [p.l]: `${base}${p.s}` }, image: `${SITE}/og/${es ? "empleo" : "jobs"}-${p.s}.png`, ld, body, noindex: empty }));
+    if (!empty) add(`${base}${p.s}`, TODAY);
+  }
+
+  // ---- índices de empleo ----
+  for (const lang of ["es", "en"]) {
+    const es = lang === "es";
+    const base = es ? "/empleo/" : "/jobs/";
+    const pages = SEO_PAGES.filter((p) => p.l === lang);
+    const roles = [...new Set(pages.map((p) => p.role))];
+    const body = [
+      nav(lang),
+      `<h1>${es ? "Ofertas de empleo por puesto y ciudad" : "Jobs by role and city"}</h1>`,
+      ...roles.map((r) => `<h2>${esc(r)}</h2><ul>${pages.filter((p) => p.role === r).map((p) => `<li><a href="${base}${p.s}">${esc(p.city ? `${r} ${es ? "en" : "in"} ${p.city}` : `${es ? "Todas las ofertas de" : "All"} ${r}`)}</a></li>`).join("")}</ul>`),
+    ].join("\n");
+    const p = es ? "/empleos" : "/jobs";
+    const alt = { es: "/empleos", en: "/jobs", "x-default": "/empleos" };
+    await write(p, page(tpl, { lang, title: es ? `Ofertas de empleo por puesto y ciudad (${year}) · Jobersity` : `Jobs by role and city (${year}) · Jobersity`, desc: es ? "Ofertas de empleo actualizadas cada día en España, Latinoamérica, Europa y en remoto. Sube tu CV y tu agente aplica por ti." : "Jobs updated every day across Europe, the US and remote. Upload your CV and your agent applies for you.", path: p, alt, body }));
+    add(p, TODAY, alt);
+  }
+
+  // ---- páginas fijas ----
+  const statics = [
+    // [es, en, títuloES, títuloEN, descES, descEN, lastmod]
+    ["/nota-cv", "/cv-score", "¿Cuánto vale tu CV? Nota gratis con IA en 1 minuto | Jobersity", "How good is your CV? Free AI score in 1 minute | Jobersity", "Sube tu CV y la IA te da una nota de 0 a 100, tus puntos fuertes y 5 cambios concretos para conseguir más entrevistas. Gratis y sin registro.", "Upload your CV and our AI gives you a 0-100 score, your strengths and 5 concrete changes to get more interviews. Free, no sign-up.", TODAY],
+    ["/empresas", "/business", "Outplacement con IA para empresas | Jobersity", "AI outplacement for companies | Jobersity", `Cuando alguien sale de tu empresa, Jobersity le busca trabajo y le prepara las candidaturas y las entrevistas con IA. Desde ${CONFIG.b2bPriceEur} € por persona y mes.`, `When someone leaves your company, Jobersity finds them a job and preps their applications and interviews with AI. From €${CONFIG.b2bPriceEur} per person per month.`, LEGAL_DATE],
+    ["/precios", "/pricing", "Precios: gratis o Pro con garantía de entrevista | Jobersity", "Pricing: free or Pro with an interview guarantee | Jobersity", `Plan gratuito con hasta ${CONFIG.freeAppsPerMonth} candidaturas al mes, o Pro por ${CONFIG.proPriceEur} €/mes con candidaturas sin límite mensual, carta con IA y garantía.`, `Free plan with up to ${CONFIG.freeAppsPerMonth} applications a month, or Pro for €${CONFIG.proPriceEur}/month with no monthly cap, AI cover letters and a guarantee.`, LEGAL_DATE],
+    ["/como-aplicamos", "/how-we-apply", "Cómo enviamos tus candidaturas | Jobersity", "How we send your applications | Jobersity", "De dónde salen las ofertas, cómo se puntúa el encaje, cómo se prepara tu CV sin inventar nada y cuándo se envía.", "Where jobs come from, how fit is scored, how your CV is prepared without inventing anything and when it's sent.", LEGAL_DATE],
+    ["/ayuda", "/help", "Centro de ayuda | Jobersity", "Help centre | Jobersity", "Formatos de CV, tu panel, cómo pausar candidaturas, la garantía Pro y cómo borrar tu cuenta.", "CV formats, your dashboard, pausing applications, the Pro guarantee and deleting your account.", LEGAL_DATE],
+    ["/sobre-nosotros", "/about", "Quiénes somos | Jobersity", "About us | Jobersity", "Jobersity es un agente de empleo con IA de Equinox Investment Group LLC.", "Jobersity is an AI job agent by Equinox Investment Group LLC.", LEGAL_DATE],
+    ["/privacidad", "/privacy", "Política de privacidad · Jobersity", "Privacy policy · Jobersity", "Qué datos tratamos, para qué, con quién los compartimos y cómo ejercer tus derechos.", "What data we process, why, who we share it with and how to exercise your rights.", LEGAL_DATE],
+    ["/terminos", "/terms", "Términos del servicio · Jobersity", "Terms of service · Jobersity", "Condiciones del plan gratuito, del plan Pro y de su garantía.", "Conditions of the free plan, the Pro plan and its guarantee.", LEGAL_DATE],
+    ["/aviso-legal", "/legal-notice", "Aviso legal · Jobersity", "Legal notice · Jobersity", "Titular del sitio web y condiciones de uso.", "Website owner and terms of use.", LEGAL_DATE],
+    ["/accesibilidad", "/accessibility", "Declaración de accesibilidad · Jobersity", "Accessibility statement · Jobersity", "Cómo hacemos Jobersity accesible y cómo contarnos un problema.", "How we make Jobersity accessible and how to report a problem.", LEGAL_DATE],
+  ];
+  for (const [pes, pen, tes, ten, des, den, lm] of statics) {
+    const alt = { es: pes, en: pen, "x-default": pes };
+    await write(pes, page(tpl, { lang: "es", title: tes, desc: des, path: pes, alt, body: `${nav("es")}<h1>${esc(tes.split(" | ")[0].split(" · ")[0])}</h1><p>${esc(des)}</p>${cta("es")}` }));
+    await write(pen, page(tpl, { lang: "en", title: ten, desc: den, path: pen, alt, body: `${nav("en")}<h1>${esc(ten.split(" | ")[0].split(" · ")[0])}</h1><p>${esc(den)}</p>${cta("en")}` }));
+    add(pes, lm, alt);
+    add(pen, lm, alt);
+  }
+  await write("/cookies", page(tpl, { lang: "es", title: "Política de cookies · Jobersity", desc: "Qué cookies usamos y cómo cambiar tu elección.", path: "/cookies", body: `${nav("es")}<h1>Política de cookies</h1>` }));
+  add("/cookies", LEGAL_DATE);
+  for (const [p, l] of [["/acceso", "es"], ["/login", "en"]])
+    await write(p, page(tpl, { lang: l, title: l === "es" ? "Acceder a mi panel · Jobersity" : "Log in to my dashboard · Jobersity", desc: l === "es" ? "Vuelve a tu panel de Jobersity." : "Get back to your Jobersity dashboard.", path: p, body: nav(l), noindex: true }));
+
+  // ---- sitemap ----
+  const xhtml = (alt) => (alt ? Object.entries(alt).map(([hl, p]) => `<xhtml:link rel="alternate" hreflang="${hl}" href="${SITE}${p}"/>`).join("") : "");
+  const offers = [...offerIds.entries()].map(([id, d]) => [`/oferta/${id}`, d]);
+  const xml = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">',
+    ...urls.map(([p, lm, alt]) => `  <url><loc>${SITE}${p}</loc><lastmod>${lm}</lastmod>${xhtml(alt)}</url>`),
+    ...offers.map(([p, lm]) => `  <url><loc>${SITE}${p}</loc><lastmod>${lm}</lastmod></url>`),
+    "</urlset>",
+    "",
+  ].join("\n");
+  await fs.writeFile(path.join(DIST, "sitemap.xml"), xml);
+  await fs.rm(path.join(ROOT, "node_modules", ".prerender"), { recursive: true, force: true });
+  console.log(`prerender: ${urls.length} páginas, ${offers.length} ofertas en el sitemap${online ? "" : " (sin conexión a la base de datos: páginas sin listado)"}`);
+}
+
+main().catch((e) => {
+  console.warn("prerender: no se ha podido completar, la web sigue funcionando como SPA.", e?.message || e);
+  process.exitCode = 0;
+});

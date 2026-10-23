@@ -1,6 +1,8 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import { lazy, Suspense, useEffect } from "react";
+import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
+import { lazy, Suspense, useEffect, useRef } from "react";
 import Index from "./pages/Index";
+import ConsentBanner from "./components/ConsentBanner";
+import { initAnalytics, pageView } from "./lib/analytics";
 
 // El admin, el panel y las páginas legales se cargan solo cuando se visitan (la portada pesa mucho menos)
 const Legal = lazy(() => import("./pages/Legal"));
@@ -13,6 +15,8 @@ const JobSearchPage = lazy(() => import("./pages/Jobs").then((m) => ({ default: 
 const CvScore = lazy(() => import("./pages/Growth").then((m) => ({ default: m.CvScore })));
 const Empresas = lazy(() => import("./pages/Growth").then((m) => ({ default: m.Empresas })));
 const JobDetailPage = lazy(() => import("./pages/Jobs").then((m) => ({ default: m.JobDetailPage })));
+const Info = lazy(() => import("./pages/Info"));
+const Access = lazy(() => import("./pages/Access"));
 
 // El WordPress antiguo del bootcamp vive en bootcamp.jobersity.com (servidor Raiola)
 const BOOTCAMP_URL = "https://bootcamp.jobersity.com/";
@@ -24,17 +28,47 @@ function Bootcamp() {
   return null;
 }
 
-const App = () => (
-      <BrowserRouter>
-        <Suspense fallback={<div className="min-h-screen bg-white" />}>
+// Mide cada cambio de página y vuelve arriba al navegar (salvo enlaces con #ancla)
+function RouteEffects() {
+  const loc = useLocation();
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    if (!loc.hash) window.scrollTo(0, 0);
+    const t = setTimeout(() => pageView(loc.pathname + loc.search), 300);
+    return () => clearTimeout(t);
+  }, [loc.pathname, loc.search, loc.hash]);
+  return null;
+}
+
+const App = () => {
+  useEffect(() => {
+    initAnalytics();
+  }, []);
+  return (
+    <BrowserRouter>
+      <RouteEffects />
+      <Suspense fallback={<div className="min-h-screen bg-white" />}>
         <Routes>
           <Route path="/" element={<Index />} />
           <Route path="/es" element={<Index forced="es" />} />
           <Route path="/en" element={<Index forced="en" />} />
           <Route path="/privacy" element={<Legal doc="privacy" />} />
+          <Route path="/privacidad" element={<Legal doc="privacy" forced="es" />} />
           <Route path="/terms" element={<Legal doc="terms" />} />
+          <Route path="/terminos" element={<Legal doc="terms" forced="es" />} />
+          <Route path="/cookies" element={<Legal doc="cookies" />} />
+          <Route path="/aviso-legal" element={<Legal doc="notice" forced="es" />} />
+          <Route path="/legal-notice" element={<Legal doc="notice" forced="en" />} />
+          <Route path="/accesibilidad" element={<Legal doc="a11y" forced="es" />} />
+          <Route path="/accessibility" element={<Legal doc="a11y" forced="en" />} />
           <Route path="/admin" element={<Admin />} />
           <Route path="/panel/:id" element={<Panel />} />
+          <Route path="/acceso" element={<Access forced="es" />} />
+          <Route path="/login" element={<Access forced="en" />} />
           <Route path="/empleos" element={<JobsIndex lang="es" />} />
           <Route path="/jobs" element={<JobsIndex lang="en" />} />
           <Route path="/empleo/:slug" element={<JobSearchPage lang="es" />} />
@@ -44,13 +78,23 @@ const App = () => (
           <Route path="/cv-score" element={<CvScore forced="en" />} />
           <Route path="/empresas" element={<Empresas forced="es" />} />
           <Route path="/business" element={<Empresas forced="en" />} />
+          <Route path="/precios" element={<Info page="pricing" forced="es" />} />
+          <Route path="/pricing" element={<Info page="pricing" forced="en" />} />
+          <Route path="/como-aplicamos" element={<Info page="how" forced="es" />} />
+          <Route path="/how-we-apply" element={<Info page="how" forced="en" />} />
+          <Route path="/ayuda" element={<Info page="help" forced="es" />} />
+          <Route path="/help" element={<Info page="help" forced="en" />} />
+          <Route path="/sobre-nosotros" element={<Info page="about" forced="es" />} />
+          <Route path="/about" element={<Info page="about" forced="en" />} />
           <Route path="/cv/:id" element={<Cv />} />
           <Route path="/bootcamp/*" element={<Bootcamp />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>
-        </Suspense>
-      </BrowserRouter>
-);
+      </Suspense>
+      <ConsentBanner />
+    </BrowserRouter>
+  );
+};
 
 export default App;

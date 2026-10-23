@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { saveLeadSafe, uploadCv, utm, leadCount, flushPending, leadId, queueCvForAi, publicStats, firstMatches, track, profilePreview, searchJobs, ProfilePreview, PubJob, linkedinRequest, linkedinStatus } from "@/lib/jb";
+import { saveLeadSafe, uploadCv, utm, leadCount, flushPending, leadId, queueCvForAi, publicStats, firstMatches, track, profilePreview, searchJobs, ProfilePreview, PubJob, linkedinRequest, linkedinStatus, cvProblem, CV_ACCEPT } from "@/lib/jb";
 import DemoSearch from "@/components/DemoSearch";
-import RealHomes from "@/components/RealHomes";
-import { WISE_PRO_URL } from "@/lib/auth";
 import PhoneInput from "@/components/PhoneInput";
-import { T, Lang, detectCountry, detectLang, emailSuggestion, DIAL, CITIES } from "@/lib/i18n";
+import { SiteFooter } from "@/components/Site";
+import { T, Lang, detectCountry, detectLang, emailSuggestion, isDisposable, DIAL, CITIES } from "@/lib/i18n";
+import { setMeta } from "@/lib/seo";
+import { myPanelId, rememberPanel } from "@/lib/account";
+import { proCheckoutUrl, billingNote } from "@/lib/pay";
+import { setUserData } from "@/lib/analytics";
+import { CONFIG } from "@/config";
 import CitySearch, { LANGS } from "@/components/CitySearch";
 
 type Step = "start" | "contact" | "predict" | "done";
@@ -15,8 +19,8 @@ type Mode = "remote" | "cities" | "both" | "";
 const RED = "#E8192C";
 const RED_DARK = "#C4111F";
 const INK = "#111827";
-const MUTED = "#6B7280";
-const LINE = "#ECECEC";
+const MUTED = "#5B6472";
+const LINE = "#E5E7EB";
 const SOFT = "#FFF4F4";
 
 const FLOW_KEY = "jb_flow_v3";
@@ -57,7 +61,16 @@ export default function Index({ forced }: { forced?: Lang }) {
   const saved = useMemo(loadFlow, []);
 
   const [step, setStep] = useState<Step>(["contact", "predict", "done"].includes(saved.step as string) ? (saved.step as Step) : "start");
-  const [plan, setPlan] = useState<Plan>((saved.plan as Plan) || "free");
+  const [plan, setPlan] = useState<Plan>(() => {
+    try {
+      if (new URLSearchParams(window.location.search).get("plan") === "pro") return "pro";
+    } catch {
+      /* nada */
+    }
+    return (saved.plan as Plan) || "free";
+  });
+  const [panelId, setPanelId] = useState<string | null>(null);
+  const [linkCopied, setLinkCopied] = useState(false);
   const [linkedin, setLinkedin] = useState("");
   const [fileName, setFileName] = useState((saved.fileName as string) || "");
   const [err, setErr] = useState("");
@@ -112,18 +125,28 @@ export default function Index({ forced }: { forced?: Lang }) {
 
   // idioma: título, descripción y <html lang>
   useEffect(() => {
-    document.documentElement.lang = lang;
-    document.title = lang === "es" ? "Jobersity · Entrevistas de trabajo mientras duermes" : "Jobersity · Land job interviews while you sleep";
-    const d = document.querySelector('meta[name="description"]');
-    if (d) d.setAttribute("content", t.sub);
+    const path = window.location.pathname === "/" ? "/" : lang === "es" ? "/es" : "/en";
+    setMeta(
+      lang === "es" ? "Jobersity · Entrevistas de trabajo mientras duermes" : "Jobersity · Land job interviews while you sleep",
+      t.sub,
+      path,
+      lang,
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        mainEntity: t.faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })),
+      },
+      { alt: { es: "/es", en: "/en", "x-default": "/" } },
+    );
     try {
       localStorage.setItem("jb_lang", lang);
     } catch {
       /* nada */
     }
-  }, [lang, t.sub]);
+  }, [lang, t.sub, t.faq]);
 
   useEffect(() => {
+    setPanelId(myPanelId());
     leadCount().then(setCount);
     publicStats().then(setStats);
     flushPending();
@@ -240,8 +263,11 @@ export default function Index({ forced }: { forced?: Lang }) {
   async function onFile(f?: File | null) {
     setErr("");
     if (!f) return;
-    if (!/\.(pdf|docx?|odt|rtf|txt|pages)$/i.test(f.name)) return setErr(t.err_file);
-    if (f.size > 10 * 1024 * 1024) return setErr(t.err_size);
+    const bad = cvProblem(f, lang);
+    if (bad) {
+      track("cv_rejected", { ext: f.name.split(".").pop(), mb: Math.round(f.size / 1e5) / 10 });
+      return setErr(bad);
+    }
     setFileName(f.name);
     setSource("cv");
     setPv(null);
@@ -272,10 +298,15 @@ export default function Index({ forced }: { forced?: Lang }) {
     const digits = wa.replace(/[^\d+]/g, "");
     if (n.length < 2) return setErr(lang === "es" ? "Dinos tu nombre." : "Tell us your name.");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) return setErr(t.err_email);
-    if (digits.replace(/\D/g, "").length < 8) return setErr(t.err_wa);
+    if (isDisposable(v)) return setErr(lang === "es" ? "Ese email es temporal y caduca: usa uno que mires, para no perderte una entrevista." : "That email is temporary and expires: use one you check, so you don't miss an interview.");
+    const dial = (DIAL[country] || "").replace(/\D/g, "");
+    const waDigits = digits.replace(/\D/g, "");
+    const hasWa = waDigits.length > dial.length + 2;
+    if (hasWa && waDigits.length < 8) return setErr(t.err_wa);
     setBusy(true);
-    setWaGiven(true);
-    await saveLeadSafe({ name: n, email: v, whatsapp: digits, consent: true, last_step: "contact" });
+    setWaGiven(hasWa);
+    await saveLeadSafe({ name: n, email: v, whatsapp: hasWa ? digits : undefined, consent: true, last_step: "contact" });
+    setUserData(v, hasWa ? digits : undefined);
     track("step_contact");
     if (source === "linkedin" && linkedin) {
       const r = await linkedinRequest(leadId(), linkedin);
@@ -320,6 +351,8 @@ export default function Index({ forced }: { forced?: Lang }) {
     });
     setBusy(false);
     track("signup_done", { plan, mode, role: roles[0].slice(0, 60), ai: Boolean(pv?.ready) });
+    rememberPanel(leadId(), email.trim());
+    setPanelId(leadId());
     setStep("done");
   }
 
@@ -329,11 +362,11 @@ export default function Index({ forced }: { forced?: Lang }) {
     setStep(i > 0 ? order[i - 1] : "start");
   }
 
-  function payPro() {
+  async function payPro() {
     setProAsked(true);
     track("pro_click", { from: "home" });
-    saveLeadSafe({ plan: "pro_interest", pro_clicked: true });
-    window.open(WISE_PRO_URL, "_blank", "noopener");
+    await saveLeadSafe({ plan: "pro_interest", pro_clicked: true });
+    window.location.href = proCheckoutUrl(leadId(), email.trim() || undefined, lang);
   }
 
   function startWith(p: Plan) {
@@ -354,7 +387,7 @@ export default function Index({ forced }: { forced?: Lang }) {
 
   async function copyLink() {
     try {
-      await navigator.clipboard.writeText("https://jobersity.com");
+      await navigator.clipboard.writeText("https://jobersity.com/?utm_source=copy&utm_medium=share&utm_campaign=done");
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
@@ -398,15 +431,23 @@ export default function Index({ forced }: { forced?: Lang }) {
         @media (prefers-reduced-motion: reduce){.jb-pulse,.jb-in{animation:none}}
       `}</style>
 
+      <a href="#empezar" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:font-bold">
+        {lang === "es" ? "Ir al formulario" : "Skip to the form"}
+      </a>
       {/* NAV */}
       <header className="sticky top-0 z-30 border-b bg-white/90 backdrop-blur" style={{ borderColor: LINE }}>
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 md:px-6">
           <Logo />
-          <nav className="flex items-center gap-4 text-sm font-medium" style={{ color: MUTED }}>
+          <nav className="flex items-center gap-4 text-sm font-medium" style={{ color: MUTED }} aria-label={lang === "es" ? "Principal" : "Main"}>
             <a href="#como" className="hidden hover:text-black md:inline">{t.nav_how}</a>
             <a href="#precios" className="hidden hover:text-black md:inline">{t.nav_pricing}</a>
-            <a href="#faq" className="hidden hover:text-black md:inline">{t.nav_faq}</a>
+            <Link to={lang === "es" ? "/empleos" : "/jobs"} className="hidden hover:text-black lg:inline">{lang === "es" ? "Ofertas" : "Jobs"}</Link>
             <Link to={lang === "es" ? "/nota-cv" : "/cv-score"} className="hidden hover:text-black lg:inline">{lang === "es" ? "Nota de tu CV" : "CV score"}</Link>
+            {panelId ? (
+              <a href={`/panel/${panelId}`} className="font-semibold hover:text-black">{lang === "es" ? "Mi panel" : "My dashboard"}</a>
+            ) : (
+              <Link to={lang === "es" ? "/acceso" : "/login"} className="hover:text-black">{lang === "es" ? "Acceder" : "Log in"}</Link>
+            )}
             {LangSwitch}
             <button onClick={() => startWith("free")} className="hidden rounded-xl px-4 py-2 font-bold text-white sm:inline-flex" style={{ background: RED }}>
               {t.nav_cta}
@@ -441,6 +482,9 @@ export default function Index({ forced }: { forced?: Lang }) {
                 </li>
               ))}
             </ul>
+            <a href="#garantia" className="mt-5 inline-flex items-center gap-2 rounded-2xl border bg-white px-4 py-2.5 text-sm font-bold shadow-sm" style={{ borderColor: LINE }}>
+              <span aria-hidden>🛡️</span> {lang === "es" ? "Pro: al menos 1 entrevista al mes o te devolvemos ese mes" : "Pro: at least 1 interview a month or that month back"}
+            </a>
             {stats && (stats as { interviews?: number }).interviews !== undefined && ((stats as { interviews?: number }).interviews || 0) >= 10 && (
               <p className="mt-4 inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-bold" style={{ background: "#DCFCE7", color: "#166534" }}>
                 🎉 {lang === "es" ? `${(stats as { interviews?: number }).interviews} entrevistas conseguidas por usuarios de Jobersity` : `${(stats as { interviews?: number }).interviews} interviews landed by Jobersity users`}
@@ -479,23 +523,51 @@ export default function Index({ forced }: { forced?: Lang }) {
             <div aria-live="polite">
               {step === "start" && (
                 <div className="jb-in">
-                  <h2 className="text-[26px] font-extrabold leading-tight">{lang === "es" ? "Pega tu LinkedIn o sube tu CV" : "Paste your LinkedIn or upload your CV"}</h2>
+                  <h2 className="text-[26px] font-extrabold leading-tight">{lang === "es" ? "Sube tu CV o pega tu LinkedIn" : "Upload your CV or paste your LinkedIn"}</h2>
                   <p className="mt-1.5 text-[15px]" style={{ color: MUTED }}>
                     {lang === "es" ? "Y te buscamos trabajo y entrevistas mientras duermes." : "We'll find you jobs and interviews while you sleep."}
                   </p>
+                  <button
+                    type="button"
+                    onClick={() => fileRef.current?.click()}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setDrag(true);
+                    }}
+                    onDragLeave={() => setDrag(false)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setDrag(false);
+                      onFile(e.dataTransfer.files?.[0]);
+                    }}
+                    aria-describedby="cv-hint"
+                    className="mt-5 flex w-full items-center gap-4 rounded-2xl border-2 border-dashed px-4 py-5 text-left transition hover:bg-[#FFF4F4]"
+                    style={{ borderColor: drag ? RED : "#F3B5BB", background: drag ? SOFT : "#fff" }}
+                  >
+                    <span className="flex h-11 w-11 flex-none items-center justify-center rounded-full text-white" style={{ background: RED }} aria-hidden>
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 16V4M6 10l6-6 6 6M4 20h16" /></svg>
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-[17px] font-extrabold">{drag ? t.drop_here : t.upload}</span>
+                      <span id="cv-hint" className="block text-sm" style={{ color: MUTED }}>{t.upload_hint} · {lang === "es" ? "o el PDF de tu LinkedIn" : "or your LinkedIn PDF"}</span>
+                    </span>
+                  </button>
+                  <input ref={fileRef} type="file" accept={CV_ACCEPT} className="hidden" aria-label={t.upload} onChange={(e) => onFile(e.target.files?.[0])} />
+                  <div className="my-3.5 flex items-center gap-3 text-xs font-semibold uppercase" style={{ color: MUTED }}>
+                    <span className="h-px flex-1" style={{ background: LINE }} /> {t.or} <span className="h-px flex-1" style={{ background: LINE }} />
+                  </div>
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
                       submitLinkedin(linkedin);
                     }}
-                    className="mt-5"
                   >
-                    <label className="sr-only" htmlFor="li">LinkedIn</label>
+                    <label className="mb-1.5 block text-sm font-bold" htmlFor="li">{lang === "es" ? "Tu perfil de LinkedIn" : "Your LinkedIn profile"}</label>
                     <div className="relative">
-                      <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 rounded bg-[#0A66C2] px-1 text-[12px] font-black text-white">in</span>
+                      <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 rounded bg-[#0A66C2] px-1 text-[12px] font-extrabold text-white" aria-hidden>in</span>
                       <input
                         id="li"
-                        className={`${input} py-4 pl-12 pr-[112px] text-[17px]`}
+                        className={`${input} py-4 pl-12 pr-[112px]`}
                         style={{ borderColor: LINE }}
                         placeholder={t.li_ph}
                         value={linkedin}
@@ -510,43 +582,21 @@ export default function Index({ forced }: { forced?: Lang }) {
                         }}
                         inputMode="url"
                         autoComplete="url"
+                        aria-invalid={Boolean(err) && step === "start"}
+                        aria-describedby={err ? "flow-err" : undefined}
                       />
-                      <button className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-4 py-2.5 text-sm font-bold text-white" style={{ background: RED }}>
+                      <button className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-4 py-2.5 text-sm font-bold text-white" style={{ background: INK }}>
                         {lang === "es" ? "Empezar →" : "Start →"}
                       </button>
                     </div>
                   </form>
-                  <div className="my-3.5 flex items-center gap-3 text-xs font-semibold uppercase" style={{ color: MUTED }}>
-                    <span className="h-px flex-1" style={{ background: LINE }} /> {t.or} <span className="h-px flex-1" style={{ background: LINE }} />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => fileRef.current?.click()}
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      setDrag(true);
-                    }}
-                    onDragLeave={() => setDrag(false)}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      setDrag(false);
-                      onFile(e.dataTransfer.files?.[0]);
-                    }}
-                    className="flex w-full items-center gap-4 rounded-2xl border-2 border-dashed px-4 py-4 text-left transition hover:bg-[#FFF4F4]"
-                    style={{ borderColor: drag ? RED : "#F3B5BB", background: drag ? SOFT : "#fff" }}
-                  >
-                    <span className="flex h-11 w-11 flex-none items-center justify-center rounded-full text-white" style={{ background: RED }} aria-hidden>
-                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 16V4M6 10l6-6 6 6M4 20h16" /></svg>
-                    </span>
-                    <span>
-                      <span className="block font-extrabold">{drag ? t.drop_here : lang === "es" ? "Sube tu CV" : "Upload your CV"}</span>
-                      <span className="block text-sm" style={{ color: MUTED }}>{lang === "es" ? "PDF o Word · la IA lo lee en segundos" : "PDF or Word · our AI reads it in seconds"}</span>
-                    </span>
-                  </button>
-                  <input ref={fileRef} type="file" accept=".pdf,.doc,.docx,.odt,.rtf,.txt,.pages" className="hidden" aria-label={t.upload} onChange={(e) => onFile(e.target.files?.[0])} />
                   <div className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs font-semibold" style={{ color: MUTED }}>
-                    {(lang === "es" ? ["✓ Gratis", "✓ Sin tarjeta", "✓ 30 segundos"] : ["✓ Free", "✓ No card", "✓ 30 seconds"]).map((x) => <span key={x}>{x}</span>)}
+                    {(lang === "es" ? ["✓ Gratis", "✓ Sin tarjeta", "✓ Listo en 2 minutos"] : ["✓ Free", "✓ No card", "✓ Ready in 2 minutes"]).map((x) => <span key={x}>{x}</span>)}
                   </div>
+                  <p className="mt-2 text-center text-xs" style={{ color: MUTED }}>
+                    {lang === "es" ? "Tu CV no se publica en ningún sitio. " : "Your CV isn't published anywhere. "}
+                    <Link to={lang === "es" ? "/como-aplicamos" : "/how-we-apply"} className="underline">{lang === "es" ? "Cómo lo usamos" : "How we use it"}</Link>
+                  </p>
                 </div>
               )}
 
@@ -561,14 +611,17 @@ export default function Index({ forced }: { forced?: Lang }) {
                   <h2 className="mt-1.5 text-[24px] font-extrabold leading-snug">{lang === "es" ? "¿A quién le buscamos trabajo?" : "Who are we finding a job for?"}</h2>
                   <p className="mt-1 text-sm" style={{ color: MUTED }}>{lang === "es" ? "Te avisamos aquí en cuanto una empresa quiera entrevistarte." : "We'll tell you here as soon as a company wants to interview you."}</p>
                   <div className="mt-4 space-y-2.5">
-                    <input className={input} style={{ borderColor: LINE }} placeholder={lang === "es" ? "Nombre y apellidos" : "Full name"} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" aria-label={lang === "es" ? "Nombre" : "Name"} autoFocus />
-                    <input className={input} style={{ borderColor: LINE }} type="email" placeholder={t.email_ph} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" aria-label="Email" />
+                    <label className="block text-sm font-bold" htmlFor="c-name">{lang === "es" ? "Nombre y apellidos" : "Full name"}</label>
+                    <input id="c-name" className={input} style={{ borderColor: LINE }} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" autoFocus aria-describedby={err ? "flow-err" : undefined} />
+                    <label className="block text-sm font-bold" htmlFor="c-email">Email</label>
+                    <input id="c-email" className={input} style={{ borderColor: LINE }} type="email" inputMode="email" placeholder={t.email_ph} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" aria-describedby={err ? "flow-err" : undefined} />
                     {suggestion && (
                       <button type="button" onClick={() => setEmail(suggestion)} className="text-sm font-semibold underline" style={{ color: RED }}>
                         {t.did_you_mean} {suggestion}?
                       </button>
                     )}
                     <PhoneInput value={wa} onChange={setWa} country={country} lang={lang} borderColor={LINE} />
+                    <p className="text-xs" style={{ color: MUTED }}>{lang === "es" ? "WhatsApp es opcional: solo te escribimos si una empresa quiere entrevistarte." : "WhatsApp is optional: we only message you if a company wants to interview you."}</p>
                   </div>
                   <button disabled={busy} className={`${btn} mt-4 w-full text-[16px]`} style={{ background: RED }}>
                     {lang === "es" ? "Ver mis trabajos →" : "See my jobs →"}
@@ -597,8 +650,8 @@ export default function Index({ forced }: { forced?: Lang }) {
                 );
                 if (reading) {
                   const tips = lang === "es"
-                    ? ["Buscando trabajos que merezcan la pena…", "Descartando ofertas con 500 candidatos…", "Comparando tu experiencia con cada oferta…", "Mirando salarios y empresas que contratan ya…", "Preparando tu CV a medida para cada una…"]
-                    : ["Looking for jobs worth your time…", "Skipping jobs with 500 applicants…", "Matching your experience to each job…", "Checking salaries and companies hiring now…", "Getting your tailored CV ready for each one…"];
+                    ? ["Leyendo tu experiencia y tus logros…", "Detectando los puestos que mejor te encajan…", "Buscando ofertas en tus ciudades y en remoto…", "Comparando tu experiencia con cada oferta…", "Calculando tu % de encaje con cada una…"]
+                    : ["Reading your experience and achievements…", "Working out the roles that fit you best…", "Searching jobs in your cities and remote…", "Matching your experience to each job…", "Working out your match % for each one…"];
                   const pct = Math.min(95, 12 + tipI * (source === "linkedin" ? 6 : 11));
                   return (
                     <div className="jb-in py-1">
@@ -635,7 +688,7 @@ export default function Index({ forced }: { forced?: Lang }) {
                         ))}
                       </ul>
                       <button type="button" onClick={() => setWaited(true)} className="mt-4 text-sm font-semibold underline" style={{ color: MUTED }}>
-                        {lang === "es" ? "No quiero esperar, lo elijo yo" : "Don't wait, I'll choose myself"}
+                        {lang === "es" ? "Elegir mi puesto ahora" : "Choose my role now"}
                       </button>
                     </div>
                   );
@@ -685,7 +738,8 @@ export default function Index({ forced }: { forced?: Lang }) {
                       </>
                     )}
 
-                    <p className="mt-4 text-sm font-bold">{aiRoles.length ? (lang === "es" ? "Puestos que te proponemos" : "Roles we suggest") : lang === "es" ? "Puesto" : "Role"}</p>
+                    <p className="mt-4 text-sm font-bold">{aiRoles.length ? (lang === "es" ? "Puestos que te proponemos según tu CV" : "Roles we suggest from your CV") : lang === "es" ? "Puesto" : "Role"}</p>
+                    {aiRoles.length > 0 && <p className="text-xs" style={{ color: MUTED }}>{lang === "es" ? "Marca hasta 5. Puedes añadir otro abajo." : "Pick up to 5. You can add another below."}</p>}
                     {aiRoles.length > 0 && (
                       <div className="mt-2 flex flex-wrap gap-2">
                         {aiRoles.slice(0, 6).map((r) => {
@@ -727,7 +781,8 @@ export default function Index({ forced }: { forced?: Lang }) {
                       </div>
                     )}
 
-                    <p className="mt-4 text-sm font-bold">{lang === "es" ? "Sueldo mínimo al año" : "Minimum yearly salary"}</p>
+                    <p className="mt-4 text-sm font-bold">{lang === "es" ? "Sueldo mínimo al año (bruto, en euros)" : "Minimum yearly salary (gross, in euros)"}</p>
+                    <p className="text-xs" style={{ color: MUTED }}>{lang === "es" ? "Las ofertas que no publican sueldo se incluyen igualmente." : "Jobs that don't publish pay are still included."}</p>
                     {SalaryChips}
 
                     <details className="mt-3 text-sm" open={!pv?.ready}>
@@ -766,10 +821,10 @@ export default function Index({ forced }: { forced?: Lang }) {
                     <button disabled={busy} className={`${btn} mt-4 w-full text-[16px]`} style={{ background: RED }}>
                       🌙 {lang === "es" ? "Activar mi agente: buscad mientras duermo" : "Activate my agent: search while I sleep"}
                     </button>
-                    <p className="mt-2 text-center text-xs leading-relaxed" style={{ color: MUTED }}>
+                    <p className="mt-3 rounded-xl p-3 text-center text-[13px] leading-relaxed" style={{ background: "#F8FAFC", color: INK }}>
                       {lang === "es"
-                        ? "Al activar, autorizas a Jobersity a enviar un CV adaptado y tu candidatura a las ofertas que encajen contigo. Lo paras cuando quieras."
-                        : "By activating, you authorise Jobersity to send a tailored CV and your application to jobs that fit you. Stop it anytime."}
+                        ? `Al activar, autorizas a Jobersity a enviar un CV adaptado y una carta a las ofertas que encajen contigo (75 % o más), hasta ${CONFIG.freeAppsPerMonth} al mes en el plan gratis. Lo pausas cuando quieras desde tu panel.`
+                        : `By activating, you authorise Jobersity to send a tailored CV and letter to jobs that fit you (75%+), up to ${CONFIG.freeAppsPerMonth} a month on the free plan. Pause it anytime from your dashboard.`}
                     </p>
                   </form>
                 );
@@ -804,10 +859,28 @@ export default function Index({ forced }: { forced?: Lang }) {
                   <a href={`/panel/${leadId()}`} className={`${btn} mt-5 w-full`} style={{ background: INK }}>
                     {lang === "es" ? "Ver mi panel →" : "Open my dashboard →"}
                   </a>
+                  <p className="mt-2 text-xs" style={{ color: MUTED }}>
+                    {lang === "es" ? "Este navegador ya recuerda tu panel. Para entrar desde otro sitio, usa «Acceder» con tu email." : "This browser now remembers your dashboard. To open it elsewhere, use “Log in” with your email."}{" "}
+                    <button
+                      type="button"
+                      className="font-bold underline"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(`https://jobersity.com/panel/${leadId()}`);
+                          setLinkCopied(true);
+                          setTimeout(() => setLinkCopied(false), 1500);
+                        } catch {
+                          /* nada */
+                        }
+                      }}
+                    >
+                      {linkCopied ? (lang === "es" ? "¡Copiado!" : "Copied!") : lang === "es" ? "Copiar enlace" : "Copy link"}
+                    </button>
+                  </p>
                   {proAsked ? (
                     <div className="mt-4 rounded-2xl p-4 text-sm font-semibold" style={{ background: SOFT, color: RED_DARK }}>
                       {t.pro_ok}{" "}
-                      <a href={WISE_PRO_URL} target="_blank" rel="noopener noreferrer" className="underline">{lang === "es" ? "Abrir el pago" : "Open payment"}</a>
+                      <a href={proCheckoutUrl(leadId(), email.trim() || undefined, lang)} className="underline">{lang === "es" ? "Volver al pago" : "Back to payment"}</a>
                     </div>
                   ) : (
                     <div className="mt-5 rounded-2xl border p-5 text-left" style={{ borderColor: LINE }}>
@@ -820,13 +893,15 @@ export default function Index({ forced }: { forced?: Lang }) {
                       >
                         {t.pro_btn}
                       </button>
+                      <p className="mt-2 text-center text-xs" style={{ color: MUTED }}>{billingNote(lang)}</p>
                     </div>
                   )}
                   <div className="mt-5 border-t pt-4" style={{ borderColor: LINE }}>
                     <p className="text-sm font-bold">{t.share_t}</p>
+                    <p className="mt-0.5 text-xs" style={{ color: MUTED }}>{lang === "es" ? "Si 3 personas se apuntan con tu enlace del panel, te regalamos 1 mes de Pro." : "If 3 people join with your dashboard link, you get 1 month of Pro free."}</p>
                     <div className="mt-3 flex justify-center gap-2">
                       <a className="rounded-xl px-3.5 py-2 text-sm font-bold text-white" style={{ background: "#1FAF55" }} href={`https://wa.me/?text=${encodeURIComponent(t.share_msg)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
-                      <a className="rounded-xl px-3.5 py-2 text-sm font-bold text-white" style={{ background: "#0A66C2" }} href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent("https://jobersity.com")}`} target="_blank" rel="noopener noreferrer">LinkedIn</a>
+                      <a className="rounded-xl px-3.5 py-2 text-sm font-bold text-white" style={{ background: "#0A66C2" }} href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent("https://jobersity.com/?utm_source=linkedin&utm_medium=share&utm_campaign=done")}`} target="_blank" rel="noopener noreferrer">LinkedIn</a>
                       <button onClick={copyLink} className="rounded-xl border px-3.5 py-2 text-sm font-bold" style={{ borderColor: LINE }}>{copied ? t.copied : t.copy}</button>
                     </div>
                   </div>
@@ -835,7 +910,7 @@ export default function Index({ forced }: { forced?: Lang }) {
             </div>
 
             {err && (
-              <p role="alert" className="mt-3 text-sm font-semibold" style={{ color: RED_DARK }}>
+              <p id="flow-err" role="alert" className="mt-3 text-sm font-semibold" style={{ color: RED_DARK }}>
                 {err}
               </p>
             )}
@@ -856,6 +931,10 @@ export default function Index({ forced }: { forced?: Lang }) {
       {/* CÓMO FUNCIONA */}
       <section id="como" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-16 md:px-6 md:py-20">
         <h2 className="text-3xl font-extrabold tracking-tight md:text-[44px]">{t.how_t}</h2>
+        <p className="mt-3 max-w-2xl" style={{ color: MUTED }}>
+          {lang === "es" ? "Tú decides si aplicamos por ti y lo pausas cuando quieras. " : "You decide whether we apply for you and can pause anytime. "}
+          <Link to={lang === "es" ? "/como-aplicamos" : "/how-we-apply"} className="font-bold underline" style={{ color: INK }}>{lang === "es" ? "Ver el proceso completo" : "See the full process"}</Link>
+        </p>
         <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           {t.how.map(([h, d], i) => (
             <div key={h} className="rounded-2xl border p-6" style={{ borderColor: LINE }}>
@@ -884,46 +963,8 @@ export default function Index({ forced }: { forced?: Lang }) {
         </div>
       </section>
 
-      {/* PRECIOS */}
-      <section id="precios" className="scroll-mt-20 py-16 md:py-20" style={{ background: "#FAFAFA" }}>
-        <div className="mx-auto max-w-5xl px-4 md:px-6">
-          <h2 className="text-center text-3xl font-extrabold tracking-tight md:text-[44px]">{t.price_t}</h2>
-          <div className="mt-10 grid gap-5 md:grid-cols-2">
-            <div className="flex flex-col rounded-3xl border bg-white p-7" style={{ borderColor: LINE }}>
-              <h3 className="text-lg font-extrabold">{t.free}</h3>
-              <p className="mt-2 text-5xl font-extrabold">0 €</p>
-              <ul className="mt-6 flex-1 space-y-3">
-                {t.free_list.map((x) => (
-                  <li key={x} className="flex gap-2.5"><span style={{ color: RED }}>✓</span>{x}</li>
-                ))}
-              </ul>
-              <button onClick={() => startWith("free")} className={`${btn} mt-8 w-full border-2`} style={{ color: INK, borderColor: INK }}>{t.free_cta}</button>
-            </div>
-            <div className="relative flex flex-col rounded-3xl p-7 text-white" style={{ background: RED }}>
-              <span className="absolute -top-3 left-7 rounded-full bg-white px-3 py-1 text-xs font-extrabold" style={{ color: RED }}>{t.guaranteed}</span>
-              <h3 className="text-lg font-extrabold">Pro</h3>
-              <p className="mt-2 text-5xl font-extrabold">
-                65 € <span className="text-base font-semibold opacity-80">{t.per_month}</span>
-              </p>
-              <ul className="mt-6 flex-1 space-y-3">
-                {t.pro_list.map((x) => (
-                  <li key={x} className="flex gap-2.5"><span>✓</span>{x}</li>
-                ))}
-                <li className="flex gap-2.5 rounded-xl bg-white/15 p-3 font-extrabold"><span>🛡️</span>{t.pro_guarantee}</li>
-              </ul>
-              <button onClick={() => startWith("pro")} className={`${btn} mt-8 w-full`} style={{ background: "#fff", color: RED }}>{t.pro_cta}</button>
-              <p className="mt-3 text-center text-xs opacity-90">{t.cancel}</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <div className="mx-auto max-w-6xl px-4 md:px-6">
-        <RealHomes lang={lang} medium="landing" />
-      </div>
-
       {/* GARANTÍA */}
-      <section id="garantia" className="mx-auto max-w-5xl scroll-mt-20 px-4 pt-16 md:px-6 md:pt-20">
+      <section id="garantia" className="mx-auto max-w-5xl scroll-mt-20 px-4 pb-16 md:px-6 md:pb-20">
         <div className="grid gap-6 rounded-3xl border p-6 md:grid-cols-[1fr_1.3fr] md:p-10" style={{ borderColor: LINE }}>
           <div>
             <p className="text-5xl" aria-hidden>🛡️</p>
@@ -937,14 +978,14 @@ export default function Index({ forced }: { forced?: Lang }) {
               ? [
                   ["Sube tu CV", "La IA tiene que poder leer tu perfil para elegir bien las ofertas."],
                   ["Deja activadas las candidaturas", "Si las pausas durante el mes, ese mes no cuenta."],
-                  ["Marca tus entrevistas en el panel", "Cuenta cualquier llamada o entrevista con una empresa a la que hayas aplicado con nosotros."],
-                  ["¿0 entrevistas al acabar el mes?", "Escríbenos a hello@jobersity.com y te devolvemos ese mes. Sin preguntas."],
+                  ["Marca tus entrevistas en el panel", "Cuenta cualquier llamada o entrevista con una empresa a la que hayas aplicado con nosotros, también una primera llamada de selección."],
+                  ["¿0 entrevistas al acabar el mes?", "Pulsa «Reclamar garantía» en tu panel y te devolvemos ese mes en un máximo de 10 días laborables."],
                 ]
               : [
                   ["Upload your CV", "Our AI needs to read your profile to pick the right jobs."],
                   ["Keep applications switched on", "If you pause them during the month, that month doesn't count."],
-                  ["Mark your interviews in your dashboard", "Any call or interview with a company you applied to through us counts."],
-                  ["0 interviews at the end of the month?", "Email hello@jobersity.com and we refund that month. No questions asked."],
+                  ["Mark your interviews in your dashboard", "Any call or interview with a company you applied to through us counts, including a first screening call."],
+                  ["0 interviews at the end of the month?", "Tap “Claim guarantee” in your dashboard and we refund that month within 10 working days."],
                 ]
             ).map(([h, d], i) => (
               <li key={h} className="flex gap-3">
@@ -956,6 +997,43 @@ export default function Index({ forced }: { forced?: Lang }) {
               </li>
             ))}
           </ol>
+        </div>
+      </section>
+
+      {/* PRECIOS */}
+      <section id="precios" className="scroll-mt-20 py-16 md:py-20" style={{ background: "#FAFAFA" }}>
+        <div className="mx-auto max-w-5xl px-4 md:px-6">
+          <h2 className="text-center text-3xl font-extrabold tracking-tight md:text-[44px]">{t.price_t}</h2>
+          <p className="mt-3 text-center" style={{ color: MUTED }}>
+            <Link to={lang === "es" ? "/precios" : "/pricing"} className="font-bold underline" style={{ color: INK }}>{lang === "es" ? "Ver la comparativa completa" : "See the full comparison"}</Link>
+          </p>
+          <div className="mt-8 grid gap-5 md:grid-cols-2">
+            <div className="flex flex-col rounded-3xl border bg-white p-7" style={{ borderColor: LINE }}>
+              <h3 className="text-lg font-extrabold">{t.free}</h3>
+              <p className="mt-2 text-5xl font-extrabold">0 €</p>
+              <ul className="mt-6 flex-1 space-y-3">
+                {t.free_list.map((x) => (
+                  <li key={x} className="flex gap-2.5"><span style={{ color: RED }} aria-hidden>✓</span>{x}</li>
+                ))}
+              </ul>
+              <button onClick={() => startWith("free")} className={`${btn} mt-8 w-full border-2`} style={{ color: INK, borderColor: INK }}>{t.free_cta}</button>
+            </div>
+            <div className="relative flex flex-col rounded-3xl p-7 text-white" style={{ background: RED }}>
+              <span className="absolute -top-3 left-7 rounded-full bg-white px-3 py-1 text-xs font-extrabold" style={{ color: RED }}>{t.guaranteed}</span>
+              <h3 className="text-lg font-extrabold">Pro</h3>
+              <p className="mt-2 text-5xl font-extrabold">
+                65 € <span className="text-base font-semibold opacity-80">{t.per_month}</span>
+              </p>
+              <ul className="mt-6 flex-1 space-y-3">
+                {t.pro_list.map((x) => (
+                  <li key={x} className="flex gap-2.5"><span aria-hidden>✓</span>{x}</li>
+                ))}
+                <li className="flex gap-2.5 rounded-xl bg-white/15 p-3 font-extrabold"><span aria-hidden>🛡️</span><a href="#garantia" className="underline-offset-2 hover:underline">{t.pro_guarantee}</a></li>
+              </ul>
+              <button onClick={() => startWith("pro")} className={`${btn} mt-8 w-full`} style={{ background: "#fff", color: RED }}>{t.pro_cta}</button>
+              <p className="mt-3 text-center text-xs opacity-90">{billingNote(lang)}</p>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -983,27 +1061,13 @@ export default function Index({ forced }: { forced?: Lang }) {
         </div>
       </section>
 
-      <footer className="border-t pb-24 md:pb-0" style={{ borderColor: LINE }}>
-        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8 text-sm md:flex-row md:items-center md:justify-between md:px-6" style={{ color: MUTED }}>
-          <Logo />
-          <div className="flex flex-wrap gap-x-5 gap-y-2">
-            <a href="mailto:hello@jobersity.com" className="hover:text-black">hello@jobersity.com</a>
-            <Link to="/privacy" className="hover:text-black">{t.privacy}</Link>
-            <Link to="/terms" className="hover:text-black">{t.terms}</Link>
-            <Link to="/empleos" className="hover:text-black">{lang === "es" ? "Ofertas de empleo" : "Jobs"}</Link>
-            <Link to={lang === "es" ? "/nota-cv" : "/cv-score"} className="hover:text-black">{lang === "es" ? "Nota de tu CV gratis" : "Free CV score"}</Link>
-            <Link to={lang === "es" ? "/empresas" : "/business"} className="hover:text-black">{lang === "es" ? "Para empresas" : "For companies"}</Link>
-          </div>
-          <div className="flex items-center gap-3">
-            {LangSwitch}
-            <span>© {new Date().getFullYear()} Jobersity · Equinox Investment Group LLC</span>
-          </div>
-        </div>
-      </footer>
+      <div className="pb-24 md:pb-0">
+        <SiteFooter lang={lang} onLang={setLang} />
+      </div>
 
       {/* CTA fijo móvil */}
       {!flowVisible && step !== "done" && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-white/95 p-3 backdrop-blur md:hidden" style={{ borderColor: LINE }}>
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-white/95 p-3 backdrop-blur md:hidden" style={{ borderColor: LINE, paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))" }}>
           <button onClick={() => startWith(plan)} className={`${btn} w-full`} style={{ background: RED }}>
             {step === "start" ? t.mobile_cta : lang === "es" ? "Continuar →" : "Continue →"}
           </button>

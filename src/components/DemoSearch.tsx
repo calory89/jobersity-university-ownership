@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { searchJobs, PubJob, track, slugify } from "@/lib/jb";
+import { searchJobs, PubJob, track, slugify, sourceInfo } from "@/lib/jb";
 import type { Lang } from "@/lib/i18n";
 
 const RED = "#E8192C";
 const INK = "#111827";
-const MUTED = "#6B7280";
-const LINE = "#ECECEC";
+const MUTED = "#5B6472";
+const LINE = "#E5E7EB";
 const SOFT = "#FFF4F4";
 
 const POPULAR: Record<Lang, string[]> = {
@@ -26,12 +26,13 @@ export function JobRow({ j, lang }: { j: PubJob; lang: Lang }) {
     <>
       <div className="flex items-start justify-between gap-3">
         <b className="min-w-0 text-[15px] leading-snug">{j.title}</b>
-        <span className="whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-bold" style={{ background: SOFT, color: RED }}>{j.score}%</span>
+        <span className="whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-bold" style={{ background: SOFT, color: RED }} title={lang === "es" ? "Relevancia para esta búsqueda" : "Relevance to this search"}>{j.score}%</span>
       </div>
       <p className="mt-0.5 text-sm" style={{ color: MUTED }}>
         {[j.company, j.location, j.remote ? (lang === "es" ? "Remoto" : "Remote") : "", ago(j.posted_at, lang)].filter(Boolean).join(" · ")}
+        {j.posted_at && Date.now() - new Date(j.posted_at).getTime() > 30 * 86400000 ? (lang === "es" ? " · puede estar cerrada" : " · may be closed") : ""}
         {j.salary ? ` · 💶 ${j.salary}` : ""}
-        {j.source === "adzuna" ? " · Jobs by Adzuna" : ""}
+        {j.source === "adzuna" ? " · Jobs by Adzuna" : sourceInfo(j.source)?.board ? ` · ${lang === "es" ? "vía" : "via"} ${sourceInfo(j.source)!.name}` : ""}
       </p>
     </>
   );
@@ -97,7 +98,7 @@ export default function DemoSearch({ lang, defaultWhere, onStart }: { lang: Lang
                   <p className="font-extrabold">{es ? "¿Quieres que tu agente aplique a estas y a las nuevas de cada día?" : "Want your agent to apply to these and to every new one?"}</p>
                   <button onClick={() => onStart(last.q)} className="whitespace-nowrap rounded-xl bg-white px-5 py-3 font-bold" style={{ color: RED }}>{es ? "Sí, sube mi CV →" : "Yes, upload my CV →"}</button>
                 </div>
-                <Link to={`/empleo/${slugify(last.q)}${last.where.trim() ? `-en-${slugify(last.where)}` : ""}`} className="mt-3 inline-block text-sm font-bold underline" style={{ color: MUTED }}>
+                <Link to={`/${es ? "empleo" : "jobs"}/${slugify(last.q)}${last.where.trim() ? `${es ? "-en-" : "-in-"}${slugify(last.where)}` : ""}`} className="mt-3 inline-block text-sm font-bold underline" style={{ color: MUTED }}>
                   {es ? "Ver todas las ofertas de esta búsqueda" : "See all jobs for this search"}
                 </Link>
               </>

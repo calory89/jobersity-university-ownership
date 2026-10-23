@@ -1,88 +1,197 @@
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
-import { detectCountry, detectLang } from "@/lib/i18n";
+import { detectCountry, detectLang, Lang } from "@/lib/i18n";
+import { Shell, CopyText, MUTED } from "@/components/Site";
+import { setMeta } from "@/lib/seo";
+import { hasTrackers, openConsent } from "@/lib/analytics";
+import { CONFIG } from "@/config";
 
-const RED = "#E8192C";
+type Doc = "privacy" | "terms" | "cookies" | "notice" | "a11y";
+type Body = { title: string; updated: string; body: [string, string][] };
 
-const DOCS = {
+const COMPANY_ES = "Equinox Investment Group LLC, 30 N Gould St Ste N, Sheridan, WY 82801, EE. UU.";
+const COMPANY_EN = "Equinox Investment Group LLC, 30 N Gould St Ste N, Sheridan, WY 82801, USA";
+const UPDATED = "2026-10-23";
+
+const DOCS: Record<Doc, Record<Lang, Body>> = {
   privacy: {
     es: {
       title: "Política de privacidad",
+      updated: UPDATED,
       body: [
-        ["Quiénes somos", "Jobersity (jobersity.com) es un servicio de Equinox Investment Group LLC, 30 N Gould St Ste N, Sheridan, WY 82801, EE. UU., que busca ofertas de empleo y aplica a ellas en nombre de sus usuarios. Contacto: hello@jobersity.com."],
-        ["Qué datos tratamos", "Tu CV o la URL de tu perfil de LinkedIn, tu email, tu WhatsApp si nos lo das, tus preferencias (remoto, ciudades, puesto, nivel), tu idioma y país aproximado, y la página desde la que llegaste."],
-        ["Para qué", "Únicamente para buscarte ofertas de trabajo, aplicar a ellas en tu nombre y avisarte cuando una empresa quiera entrevistarte. Base legal: tu consentimiento y la prestación del servicio que nos pides."],
-        ["Con quién los compartimos", "Solo con las empresas a las que aplicamos por ti y con los proveedores técnicos que prestan el servicio: alojamiento y base de datos (Supabase/Lovable), la IA que lee tu CV y prepara textos (Anthropic, que no usa tus datos para entrenar sus modelos) y el envío de emails (Resend). Nunca vendemos tus datos."],
-        ["Asistente de IA", "Cuando usas la nota del perfil, el asistente de una oferta o el simulacro de entrevista, enviamos a la IA tu perfil, la oferta y, en el simulacro, tu respuesta. Si hablas al micrófono, la voz la transcribe tu propio navegador; a nosotros solo nos llega el texto. Guardamos el resultado para que puedas volver a verlo."],
-        ["Medición", "Registramos de forma anónima los pasos que das en la web (por ejemplo, subir el CV o abrir el panel) para mejorar el servicio. No usamos cookies de terceros para esto."],
-        ["Cuánto tiempo", "Mientras tengas el servicio activo. Puedes borrar tu cuenta y todos tus datos tú mismo desde tu panel, o pedírnoslo por email."],
-        ["Tus derechos", "Puedes pedir acceso, rectificación, borrado, oposición o portabilidad de tus datos escribiendo a hello@jobersity.com. También puedes reclamar ante la autoridad de protección de datos de tu país."],
-        ["Cookies", "No usamos cookies de publicidad. Guardamos en tu navegador solo lo necesario para recordar tu idioma y tu progreso en el formulario."],
+        ["Quiénes somos", `Jobersity (jobersity.com) es un servicio de ${COMPANY_ES}, que busca ofertas de empleo y aplica a ellas en nombre de sus usuarios. Somos los responsables del tratamiento de tus datos. Contacto: ${CONFIG.contactEmail}.`],
+        ["Qué datos tratamos", "Tu CV o el texto o la URL de tu perfil de LinkedIn, tu nombre, tu email, tu WhatsApp, tus preferencias (puesto, nivel, idiomas, remoto o ciudades, sueldo mínimo), tu idioma y país aproximado, la página desde la que llegaste, las ofertas que marcas y las candidaturas y entrevistas que registras en tu panel."],
+        ["Para qué los usamos", "Para buscarte ofertas que encajen contigo, preparar con IA un CV y una carta para cada una, enviar tu candidatura a las empresas si lo activas, avisarte cuando una empresa quiera entrevistarte y darte el asistente de IA. Base legal: el contrato del servicio que nos pides (art. 6.1.b RGPD) y tu consentimiento para enviar candidaturas en tu nombre (art. 6.1.a), que puedes retirar en tu panel con «Pausar candidaturas»."],
+        ["Con quién los compartimos", "Con las empresas a las que aplicamos por ti (solo el CV adaptado, la carta y tus datos de contacto) y con los proveedores técnicos que prestan el servicio: base de datos y almacenamiento (Supabase), red y seguridad (Cloudflare), la IA que lee tu CV y prepara textos (Anthropic, que no usa tus datos para entrenar sus modelos), y el envío de emails (Resend). Nunca vendemos tus datos."],
+        ["Transferencias fuera de Europa", "Jobersity y varios de estos proveedores están en Estados Unidos. Esas transferencias se amparan en las cláusulas contractuales tipo de la Comisión Europea incluidas en los acuerdos de tratamiento de cada proveedor o, cuando el proveedor está adherido, en el Marco de Privacidad de Datos UE-EE. UU."],
+        ["Asistente de IA", "Cuando usas la nota del perfil, el asistente de una oferta o el simulacro de entrevista, enviamos a la IA tu perfil, la oferta y, en el simulacro, tu respuesta. Si hablas al micrófono, la voz la transcribe tu propio navegador; a nosotros solo nos llega el texto. Guardamos el resultado para que puedas volver a verlo. Los textos de la IA son propuestas: revísalos."],
+        ["Medición", "Registramos de forma seudónima los pasos que das en la web (por ejemplo, subir el CV o abrir el panel) para mejorar el servicio. Si lo aceptas en el aviso de cookies, también usamos Google Analytics y, para medir nuestros anuncios, Google Ads y Meta. Detalle en la política de cookies."],
+        ["Cuánto tiempo", "Mientras tengas el servicio activo. Puedes borrar tu cuenta y todos tus datos tú mismo desde tu panel («Borrar mi cuenta y todos mis datos») o pedírnoslo por email; lo hacemos en un máximo de 30 días. Las candidaturas que ya enviamos a una empresa quedan en sus sistemas: puedes pedirles a ellas que las borren."],
+        ["Tus derechos", `Puedes pedir acceso, rectificación, borrado, limitación, oposición o portabilidad de tus datos, y retirar tu consentimiento en cualquier momento, escribiendo a ${CONFIG.contactEmail}. Si no estás satisfecho, puedes reclamar ante la autoridad de protección de datos de tu país (en España, la AEPD: aepd.es).`],
+        ["Si eres una empresa que ha recibido una candidatura", `Las candidaturas que enviamos son de personas reales que nos han pedido y autorizado expresamente a enviarlas. Si no quieres recibir más candidaturas a través de Jobersity, escríbenos a ${CONFIG.contactEmail} y dejaremos de enviarlas a tu empresa.`],
+        ["Edad mínima", "Jobersity es para personas de 16 años o más."],
       ],
     },
     en: {
       title: "Privacy policy",
+      updated: UPDATED,
       body: [
-        ["Who we are", "Jobersity (jobersity.com) is a service of Equinox Investment Group LLC, 30 N Gould St Ste N, Sheridan, WY 82801, USA, that finds job openings and applies to them on behalf of its users. Contact: hello@jobersity.com."],
-        ["What data we process", "Your CV or LinkedIn profile URL, your email, your WhatsApp if you give it to us, your preferences (remote, cities, role, seniority), your language and approximate country, and the page you came from."],
-        ["Why", "Only to find you jobs, apply on your behalf and tell you when a company wants to interview you. Legal basis: your consent and providing the service you ask for."],
-        ["Who we share it with", "Only the companies we apply to for you and the technical providers that run the service: hosting and database (Supabase/Lovable), the AI that reads your CV and drafts text (Anthropic, which does not use your data to train its models) and email delivery (Resend). We never sell your data."],
-        ["AI assistant", "When you use the profile score, a job's assistant or the mock interview, we send the AI your profile, the job and, in the mock interview, your answer. If you speak into the microphone, your own browser transcribes it; we only receive the text. We store the result so you can see it again."],
-        ["Measurement", "We anonymously record the steps you take on the site (for example, uploading a CV or opening your dashboard) to improve the service. We don't use third-party cookies for this."],
-        ["How long", "While your service is active. You can delete your account and all your data yourself from your dashboard, or ask us by email."],
-        ["Your rights", "You can request access, correction, deletion, objection or portability by emailing hello@jobersity.com. You can also complain to your country's data protection authority."],
-        ["Cookies", "We don't use advertising cookies. We only store in your browser what's needed to remember your language and your progress in the form."],
+        ["Who we are", `Jobersity (jobersity.com) is a service of ${COMPANY_EN}, that finds job openings and applies to them on behalf of its users. We are the controller of your data. Contact: ${CONFIG.contactEmail}.`],
+        ["What data we process", "Your CV or the text or URL of your LinkedIn profile, your name, email, WhatsApp, your preferences (role, level, languages, remote or cities, minimum salary), your language and approximate country, the page you came from, the jobs you mark and the applications and interviews you record in your dashboard."],
+        ["Why", "To find jobs that fit you, prepare an AI-tailored CV and cover letter for each one, send your application to companies if you turn that on, tell you when a company wants to interview you and provide the AI assistant. Legal basis: the service contract you request (Art. 6(1)(b) GDPR) and your consent to send applications on your behalf (Art. 6(1)(a)), which you can withdraw in your dashboard with “Pause applications”."],
+        ["Who we share it with", "The companies we apply to for you (only the tailored CV, the letter and your contact details) and the technical providers that run the service: database and storage (Supabase), network and security (Cloudflare), the AI that reads your CV and drafts text (Anthropic, which does not use your data to train its models) and email delivery (Resend). We never sell your data."],
+        ["Transfers outside Europe", "Jobersity and several of these providers are in the United States. These transfers rely on the European Commission's standard contractual clauses included in each provider's data processing agreement or, where the provider is certified, on the EU-US Data Privacy Framework."],
+        ["AI assistant", "When you use the profile score, a job's assistant or the mock interview, we send the AI your profile, the job and, in the mock interview, your answer. If you speak into the microphone, your own browser transcribes it; we only receive the text. We store the result so you can see it again. AI texts are suggestions: review them."],
+        ["Measurement", "We record pseudonymously the steps you take on the site (for example, uploading a CV or opening your dashboard) to improve the service. If you accept in the cookie notice, we also use Google Analytics and, to measure our ads, Google Ads and Meta. Details in the cookie policy."],
+        ["How long", "While your service is active. You can delete your account and all your data yourself from your dashboard (“Delete my account and all my data”) or ask us by email; we do it within 30 days. Applications already sent to a company stay in their systems: you can ask them to delete them."],
+        ["Your rights", `You can request access, correction, deletion, restriction, objection or portability, and withdraw your consent anytime, by emailing ${CONFIG.contactEmail}. You can also complain to your country's data protection authority.`],
+        ["If you're a company that received an application", `The applications we send come from real people who have asked and explicitly authorised us to send them. If you don't want to receive more applications through Jobersity, email ${CONFIG.contactEmail} and we'll stop sending them to your company.`],
+        ["Minimum age", "Jobersity is for people aged 16 or over."],
       ],
     },
   },
   terms: {
     es: {
       title: "Términos del servicio",
+      updated: UPDATED,
       body: [
-        ["El servicio", "Jobersity busca ofertas que encajan con tu perfil, aplica en tu nombre y te avisa de las entrevistas. No garantizamos un empleo: las decisiones de contratación son de cada empresa."],
-        ["Tu autorización", "Al usar Jobersity nos autorizas a enviar tu CV y tus datos de contacto a las empresas cuyas ofertas encajen con tus preferencias."],
-        ["Plan gratuito", "Incluye búsqueda diaria de ofertas, hasta 10 aplicaciones al mes, la nota del perfil, el asistente de IA (12 usos al día) y avisos por email."],
-        ["Plan Pro", "65 € al mes, sin permanencia. Si en un mes de Pro no consigues ninguna entrevista, te devolvemos el importe de ese mes. Condiciones: haber subido tu CV, no haber pausado las candidaturas durante ese mes y haber marcado en tu panel las entrevistas que te salgan. Para pedirlo, escribe a hello@jobersity.com."],
-        ["Asistente de IA", "Los textos que prepara la IA (cartas, CV adaptado, mensajes, guiones) son propuestas: revísalos antes de usarlos. El plan gratuito incluye 12 usos al día y el Pro 80."],
-        ["Tu información", "Debes darnos información veraz. Si tu CV contiene datos falsos, podemos dejar de prestarte el servicio."],
-        ["Titular y contacto", "Equinox Investment Group LLC · 30 N Gould St Ste N, Sheridan, WY 82801, EE. UU. · hello@jobersity.com"],
+        ["El servicio", "Jobersity busca ofertas que encajan con tu perfil, prepara con IA las candidaturas, las envía en tu nombre si lo activas y te avisa de las entrevistas. No garantizamos un empleo: las decisiones de contratación son de cada empresa."],
+        ["Tu autorización", "Al activar las candidaturas nos autorizas a enviar tu CV adaptado, una carta y tus datos de contacto a las empresas cuyas ofertas encajen con tus preferencias (por defecto, con un encaje del 75 % o más). Puedes pausarlo en cualquier momento desde tu panel."],
+        ["Plan gratuito", `Incluye búsqueda diaria de ofertas, hasta ${CONFIG.freeAppsPerMonth} candidaturas al mes, la nota del perfil, el asistente de IA (${CONFIG.freeAiPerDay} usos al día) y avisos por email.`],
+        ["Plan Pro", `${CONFIG.proPriceEur} € al mes (impuestos incluidos cuando apliquen), sin permanencia: candidaturas sin límite mensual, carta adaptada a cada oferta, prioridad en la cola de envío y asistente de IA con ${CONFIG.proAiPerDay} usos al día.`],
+        ["Garantía Pro", `Si en un mes de Pro no consigues ninguna entrevista, te devolvemos el importe de ese mes. Condiciones: haber subido tu CV, no haber pausado las candidaturas durante ese mes y haber marcado en tu panel las entrevistas que te salgan. Cuenta como entrevista cualquier llamada, videollamada o reunión con una empresa a la que hayas aplicado con nosotros, incluida una primera llamada de selección. Para pedirla, usa el botón «Reclamar garantía» de tu panel o escribe a ${CONFIG.contactEmail} en los 15 días siguientes al fin del mes. Devolvemos el importe en un máximo de 10 días laborables al mismo medio de pago.`],
+        ["Desistimiento", "Si eres consumidor en la Unión Europea, tienes 14 días desde la contratación para desistir sin dar explicaciones. Si nos pides empezar a prestar el servicio durante ese plazo, al desistir pagarás solo la parte proporcional a lo ya prestado."],
+        ["Asistente de IA", `Los textos que prepara la IA (cartas, CV adaptado, mensajes, guiones) son propuestas: revísalos antes de usarlos. El plan gratuito incluye ${CONFIG.freeAiPerDay} usos al día y el Pro ${CONFIG.proAiPerDay}. Cada documento que pides cuenta como un uso; volver a ver uno ya generado no cuenta.`],
+        ["Tu información", "Debes darnos información veraz y tener al menos 16 años. La IA reordena y reescribe lo que pone tu CV, pero no añade experiencia que no tengas. Si tu CV contiene datos falsos, podemos dejar de prestarte el servicio."],
+        ["Titular y contacto", `${COMPANY_ES} · ${CONFIG.contactEmail}`],
       ],
     },
     en: {
       title: "Terms of service",
+      updated: UPDATED,
       body: [
-        ["The service", "Jobersity finds jobs that fit your profile, applies on your behalf and tells you about interviews. We don't guarantee a job: hiring decisions belong to each company."],
-        ["Your authorisation", "By using Jobersity you authorise us to send your CV and contact details to companies whose openings match your preferences."],
-        ["Free plan", "Includes daily job search, up to 10 applications a month, the profile score, the AI assistant (12 uses a day) and email alerts."],
-        ["Pro plan", "€65 a month, no lock-in. If you don't get a single interview in a month of Pro, we refund that month. Conditions: you uploaded your CV, you didn't pause applications that month and you marked the interviews you got in your dashboard. To claim it, email hello@jobersity.com."],
-        ["AI assistant", "Texts drafted by the AI (letters, tailored CV, messages, scripts) are suggestions: review them before using them. The free plan includes 12 uses a day and Pro 80."],
-        ["Your information", "You must give us truthful information. If your CV contains false data, we may stop providing the service."],
-        ["Owner and contact", "Equinox Investment Group LLC · 30 N Gould St Ste N, Sheridan, WY 82801, USA · hello@jobersity.com"],
+        ["The service", "Jobersity finds jobs that fit your profile, prepares applications with AI, sends them on your behalf if you turn that on, and tells you about interviews. We don't guarantee a job: hiring decisions belong to each company."],
+        ["Your authorisation", "When you turn on applications, you authorise us to send your tailored CV, a cover letter and your contact details to companies whose openings match your preferences (by default, a 75% match or higher). You can pause this anytime from your dashboard."],
+        ["Free plan", `Includes daily job search, up to ${CONFIG.freeAppsPerMonth} applications a month, the profile score, the AI assistant (${CONFIG.freeAiPerDay} uses a day) and email alerts.`],
+        ["Pro plan", `€${CONFIG.proPriceEur} a month (taxes included where applicable), no lock-in: no monthly cap on applications, a cover letter tailored to each job, priority in the send queue and the AI assistant with ${CONFIG.proAiPerDay} uses a day.`],
+        ["Pro guarantee", `If you don't get a single interview in a month of Pro, we refund that month. Conditions: you uploaded your CV, you didn't pause applications that month and you marked the interviews you got in your dashboard. Any call, video call or meeting with a company you applied to through us counts as an interview, including a first screening call. To claim it, use the “Claim guarantee” button in your dashboard or email ${CONFIG.contactEmail} within 15 days of the end of the month. We refund within 10 working days to the same payment method.`],
+        ["Right of withdrawal", "If you're a consumer in the European Union, you have 14 days from purchase to withdraw without giving a reason. If you ask us to start the service within that period, you'll only pay for the part already provided."],
+        ["AI assistant", `Texts drafted by the AI (letters, tailored CV, messages, scripts) are suggestions: review them before using them. The free plan includes ${CONFIG.freeAiPerDay} uses a day and Pro ${CONFIG.proAiPerDay}. Each document you request counts as one use; viewing one already generated doesn't.`],
+        ["Your information", "You must give us truthful information and be at least 16. Our AI reorders and rewrites what's in your CV but doesn't add experience you don't have. If your CV contains false data, we may stop providing the service."],
+        ["Owner and contact", `${COMPANY_EN} · ${CONFIG.contactEmail}`],
       ],
     },
   },
-} as const;
+  cookies: {
+    es: {
+      title: "Política de cookies",
+      updated: UPDATED,
+      body: [
+        ["Qué guardamos siempre (necesario)", "En el almacenamiento de tu navegador guardamos tu idioma, tu progreso en el formulario de alta, un identificador para unir tu CV con tu panel, los paneles que has abierto en este navegador y tu elección sobre cookies. Sin esto la web no funciona y no requiere consentimiento."],
+        ["Medición (solo si la aceptas)", "Google Analytics 4 (Google Ireland Ltd.) para contar visitas y pasos del alta, y Microsoft Clarity para mapas de calor y grabaciones anónimas de sesión, que ocultan lo que escribes en los formularios. Duración: hasta 13 meses."],
+        ["Publicidad (solo si la aceptas)", "Google Ads y Meta Pixel para saber qué anuncios nos traen personas que se dan de alta. Si no las aceptas, Google solo recibe señales sin cookies (modo de consentimiento), sin datos que te identifiquen. Duración: hasta 13 meses."],
+        ["Cómo cambiar tu elección", "En el pie de cualquier página, «Preferencias de cookies». También puedes borrar los datos del sitio desde tu navegador."],
+      ],
+    },
+    en: {
+      title: "Cookie policy",
+      updated: UPDATED,
+      body: [
+        ["What we always store (necessary)", "In your browser storage we keep your language, your sign-up progress, an identifier that links your CV to your dashboard, the dashboards you've opened in this browser and your cookie choice. The site doesn't work without these and they don't need consent."],
+        ["Measurement (only if you accept)", "Google Analytics 4 (Google Ireland Ltd.) to count visits and sign-up steps, and Microsoft Clarity for heatmaps and anonymous session recordings, which hide what you type in forms. Duration: up to 13 months."],
+        ["Advertising (only if you accept)", "Google Ads and Meta Pixel to learn which ads bring us people who sign up. If you don't accept, Google only gets cookieless signals (consent mode), with no data that identifies you. Duration: up to 13 months."],
+        ["Changing your choice", "At the bottom of any page, “Cookie preferences”. You can also clear the site's data from your browser."],
+      ],
+    },
+  },
+  notice: {
+    es: {
+      title: "Aviso legal",
+      updated: UPDATED,
+      body: [
+        ["Titular", `Este sitio web es propiedad de ${COMPANY_ES}. Email: ${CONFIG.contactEmail}.`],
+        ["Objeto", "Jobersity es un servicio en línea que ayuda a las personas a buscar empleo: encuentra ofertas, prepara candidaturas con IA, las envía con autorización de la persona y le ayuda a preparar entrevistas."],
+        ["Ofertas de terceros", "Las ofertas de empleo proceden de portales y agregadores de empleo (Adzuna, Himalayas, Arbeitnow, Get on Board) y de las páginas de empleo de las propias empresas. Jobersity no es la empresa que contrata ni responde del contenido de las ofertas. Si ves una oferta falsa, avísanos y la retiramos."],
+        ["Propiedad intelectual", "Los textos, el diseño y el software de Jobersity son de su titular. Las marcas y nombres de empresas que aparecen en las ofertas son de sus dueños."],
+      ],
+    },
+    en: {
+      title: "Legal notice",
+      updated: UPDATED,
+      body: [
+        ["Owner", `This website is owned by ${COMPANY_EN}. Email: ${CONFIG.contactEmail}.`],
+        ["Purpose", "Jobersity is an online service that helps people find work: it finds jobs, prepares applications with AI, sends them with the person's authorisation and helps them prepare interviews."],
+        ["Third-party jobs", "Job listings come from job boards and aggregators (Adzuna, Himalayas, Arbeitnow, Get on Board) and from companies' own career pages. Jobersity is not the hiring company and isn't responsible for listing content. If you see a fake listing, tell us and we'll remove it."],
+        ["Intellectual property", "Jobersity's text, design and software belong to its owner. Company names and brands in listings belong to their owners."],
+      ],
+    },
+  },
+  a11y: {
+    es: {
+      title: "Declaración de accesibilidad",
+      updated: UPDATED,
+      body: [
+        ["Nuestro compromiso", "Queremos que cualquier persona pueda buscar trabajo con Jobersity, también con lector de pantalla, solo con teclado o con zoom. Trabajamos para cumplir las pautas WCAG 2.1 nivel AA."],
+        ["Qué hemos hecho", "Textos con contraste suficiente, formularios con etiquetas y mensajes de error asociados, navegación por teclado con foco visible, enlace para saltar al contenido, avisos de estado para lectores de pantalla y animaciones que se desactivan si tu sistema pide reducir el movimiento."],
+        ["Limitaciones conocidas", "Algunas ofertas llegan de otras webs con un formato que no controlamos, y el tablero por etapas del panel es más cómodo con ratón (la vista de lista ofrece lo mismo con teclado)."],
+        ["Cuéntanos", `Si algo no te funciona, escríbenos a ${CONFIG.contactEmail} y te ayudamos por otra vía mientras lo arreglamos.`],
+      ],
+    },
+    en: {
+      title: "Accessibility statement",
+      updated: UPDATED,
+      body: [
+        ["Our commitment", "We want anyone to be able to look for work with Jobersity, including with a screen reader, keyboard only or zoom. We work towards WCAG 2.1 level AA."],
+        ["What we've done", "Sufficient text contrast, labelled forms with linked error messages, keyboard navigation with visible focus, a skip-to-content link, status announcements for screen readers and animations that switch off if your system asks for reduced motion."],
+        ["Known limitations", "Some job listings come from other sites in formats we don't control, and the dashboard's by-stage board is easier with a mouse (the list view offers the same by keyboard)."],
+        ["Tell us", `If something doesn't work for you, email ${CONFIG.contactEmail} and we'll help another way while we fix it.`],
+      ],
+    },
+  },
+};
 
-export default function Legal({ doc }: { doc: "privacy" | "terms" }) {
-  const lang = detectLang(detectCountry());
+const PATHS: Record<Doc, Record<Lang, string>> = {
+  privacy: { es: "/privacidad", en: "/privacy" },
+  terms: { es: "/terminos", en: "/terms" },
+  cookies: { es: "/cookies", en: "/cookies" },
+  notice: { es: "/aviso-legal", en: "/legal-notice" },
+  a11y: { es: "/accesibilidad", en: "/accessibility" },
+};
+
+export default function Legal({ doc, forced }: { doc: Doc; forced?: Lang }) {
+  const lang = forced ?? detectLang(detectCountry());
   const d = DOCS[doc][lang];
+  const es = lang === "es";
   useEffect(() => {
-    document.title = `${d.title} · Jobersity`;
-    document.documentElement.lang = lang;
-    window.scrollTo(0, 0);
-  }, [d.title, lang]);
+    const p = PATHS[doc];
+    setMeta(`${d.title} · Jobersity`, d.body[0][1], p[lang], lang, undefined, { alt: p.es === p.en ? { es: p.es, en: p.en } : { es: p.es, en: p.en, "x-default": p.es } });
+  }, [d, lang, doc]);
   return (
-    <div className="min-h-screen bg-white text-gray-900" style={{ fontFamily: "Inter, system-ui, sans-serif" }}>
-      <div className="mx-auto max-w-2xl px-4 py-10 md:py-16">
-        <Link to="/" className="text-sm font-bold" style={{ color: RED }}>← jobersity.com</Link>
-        <h1 className="mt-6 text-3xl font-extrabold md:text-4xl">{d.title}</h1>
-        {d.body.map(([h, p]) => (
-          <section key={h} className="mt-7">
+    <Shell lang={lang}>
+      <div className="mx-auto max-w-2xl">
+        <h1 className="text-3xl font-extrabold md:text-4xl">{d.title}</h1>
+        <p className="mt-2 text-sm" style={{ color: MUTED }}>{es ? "Última actualización: " : "Last updated: "}{new Date(d.updated).toLocaleDateString(es ? "es-ES" : "en-GB", { day: "numeric", month: "long", year: "numeric" })}</p>
+        <nav className="mt-6 rounded-2xl border p-4 text-sm" style={{ borderColor: "#E5E7EB" }} aria-label={es ? "Índice" : "Contents"}>
+          <ol className="list-decimal space-y-1 pl-5">
+            {d.body.map(([h], i) => <li key={h}><a href={`#s${i}`} className="hover:underline">{h}</a></li>)}
+          </ol>
+        </nav>
+        {d.body.map(([h, p], i) => (
+          <section key={h} id={`s${i}`} className="mt-7 scroll-mt-24">
             <h2 className="text-lg font-bold">{h}</h2>
-            <p className="mt-2 leading-relaxed text-gray-600">{p}</p>
+            <p className="mt-2 leading-relaxed" style={{ color: "#374151" }}>{p}</p>
           </section>
         ))}
+        {doc === "cookies" && hasTrackers() && (
+          <button onClick={openConsent} className="mt-8 rounded-xl px-5 py-3 font-bold text-white" style={{ background: "#111827" }}>{es ? "Cambiar mis preferencias de cookies" : "Change my cookie preferences"}</button>
+        )}
+        <p className="mt-10 text-sm" style={{ color: MUTED }}>
+          {es ? "¿Dudas? " : "Questions? "}<CopyText text={CONFIG.contactEmail} lang={lang} />
+        </p>
+        <p className="mt-2 text-sm">
+          <Link to={PATHS[doc][es ? "en" : "es"]} className="font-bold underline" hrefLang={es ? "en" : "es"}>{es ? "Read in English" : "Leer en español"}</Link>
+        </p>
       </div>
-    </div>
+    </Shell>
   );
 }

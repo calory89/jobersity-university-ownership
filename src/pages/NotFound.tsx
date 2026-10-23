@@ -1,24 +1,42 @@
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
+import { Shell, RED, MUTED, LINE } from "@/components/Site";
+import { noindex } from "@/lib/seo";
+import { track } from "@/lib/jb";
+import type { Lang } from "@/lib/i18n";
 
 // Página 404 de verdad (antes cualquier URL redirigía a la portada y Google lo veía como contenido duplicado)
 export default function NotFound() {
+  const lang: Lang = (() => {
+    try {
+      const s = localStorage.getItem("jb_lang");
+      if (s === "es" || s === "en") return s;
+    } catch {
+      /* nada */
+    }
+    return !navigator.language || navigator.language.toLowerCase().startsWith("es") ? "es" : "en";
+  })();
+  const es = lang === "es";
   useEffect(() => {
-    document.title = "Página no encontrada · Jobersity";
-    const m = document.createElement("meta");
-    m.name = "robots";
-    m.content = "noindex";
-    document.head.appendChild(m);
-    return () => m.remove();
-  }, []);
-  const es = !navigator.language || navigator.language.toLowerCase().startsWith("es");
+    document.title = es ? "Página no encontrada · Jobersity" : "Page not found · Jobersity";
+    noindex();
+    track("view_404", { path: window.location.pathname.slice(0, 120) });
+  }, [es]);
+  const links: [string, string][] = es
+    ? [["/es", "Portada"], ["/empleos", "Ofertas de empleo"], ["/nota-cv", "Nota de tu CV"], ["/acceso", "Mi panel"], ["/ayuda", "Ayuda"]]
+    : [["/en", "Home"], ["/jobs", "Jobs"], ["/cv-score", "CV score"], ["/login", "My dashboard"], ["/help", "Help"]];
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-white p-6 text-center" style={{ fontFamily: "Inter, system-ui, sans-serif", color: "#111827" }}>
-      <p className="text-6xl font-extrabold" style={{ color: "#E8192C" }}>404</p>
-      <p className="text-lg font-bold">{es ? "Esta página no existe." : "This page doesn't exist."}</p>
-      <Link to="/" className="rounded-xl px-5 py-3 font-bold text-white" style={{ background: "#E8192C" }}>
-        {es ? "Ir a Jobersity" : "Go to Jobersity"}
-      </Link>
-    </div>
+    <Shell lang={lang}>
+      <div className="py-10 text-center">
+        <p className="text-6xl font-extrabold" style={{ color: RED }}>404</p>
+        <h1 className="mt-2 text-2xl font-extrabold">{es ? "Esta página no existe." : "This page doesn't exist."}</h1>
+        <p className="mt-2" style={{ color: MUTED }}>{es ? "Puede que el enlace esté mal copiado o que la página se haya movido." : "The link may be mistyped or the page may have moved."}</p>
+        <div className="mt-6 flex flex-wrap justify-center gap-2">
+          {links.map(([to, l], i) => (
+            <Link key={to} to={to} className="rounded-xl border px-4 py-2.5 font-bold" style={i === 0 ? { background: RED, color: "#fff", borderColor: RED } : { borderColor: LINE }}>{l}</Link>
+          ))}
+        </div>
+      </div>
+    </Shell>
   );
 }

@@ -1,3 +1,5 @@
+import { forward } from "@/lib/analytics";
+
 // Jobersity — capa mínima contra Lovable Cloud (Supabase) sin dependencias.
 // La clave anon es pública por diseño: solo puede llamar a jb_save_lead / jb_count
 // y subir ficheros al bucket privado "cvs". No puede leer nada.
@@ -134,6 +136,24 @@ async function docxText(file: File): Promise<string> {
   return "";
 }
 
+// Formatos que la IA sabe leer. Un único sitio para que portada, panel y nota de CV digan lo mismo.
+export const CV_ACCEPT = ".pdf,.docx,.txt";
+export const CV_MAX_BYTES = 4_500_000;
+export function cvProblem(file: File, lang: "es" | "en"): string | null {
+  const es = lang === "es";
+  if (/\.(doc|odt|rtf|pages)$/i.test(file.name))
+    return es
+      ? "Ese formato no lo podemos leer. Guárdalo como PDF (Archivo → Guardar como → PDF) o como Word .docx y súbelo otra vez."
+      : "We can't read that format. Save it as PDF (File → Save as → PDF) or Word .docx and upload it again.";
+  if (!/\.(pdf|docx|txt)$/i.test(file.name)) return es ? "Sube tu CV en PDF o Word (.docx)." : "Upload your CV as PDF or Word (.docx).";
+  if (file.size > CV_MAX_BYTES)
+    return es
+      ? `Tu archivo pesa ${(file.size / 1e6).toFixed(1)} MB y el máximo es 4,5 MB. Suele bastar con exportarlo de nuevo a PDF sin imágenes.`
+      : `Your file is ${(file.size / 1e6).toFixed(1)} MB and the limit is 4.5 MB. Exporting it again as a PDF without images usually fixes it.`;
+  if (file.size < 1500) return es ? "El archivo parece vacío. Prueba con otro." : "That file looks empty. Try another one.";
+  return null;
+}
+
 // Envía el CV a la IA para que lo lea (PDF, Word .docx o texto, hasta 4,5 MB)
 export async function queueCvForAi(file: File, id: string = leadId()): Promise<boolean> {
   let media = /\.pdf$/i.test(file.name) || file.type === "application/pdf" ? "application/pdf" : /\.txt$/i.test(file.name) ? "text/plain" : "";
@@ -205,6 +225,11 @@ export async function firstMatches(id: string): Promise<{ title: string; company
 
 // Registro de eventos del embudo (no bloquea nunca)
 export function track(name: string, props?: Record<string, unknown>, id: string = leadId()): void {
+  try {
+    forward(name, props);
+  } catch {
+    /* nada */
+  }
   try {
     fetch(`${SB_URL}/rest/v1/rpc/jb_track`, {
       method: "POST",
@@ -285,4 +310,19 @@ export async function linkedinRequest(id: string, url: string): Promise<{ ok: bo
 }
 export async function linkedinStatus(id: string): Promise<{ status: string | null } | null> {
   return call("jb_linkedin_status", { p_id: id });
+}
+
+// De dónde viene cada oferta (transparencia y atribución que piden los proveedores)
+const SOURCES: Record<string, [string, string]> = {
+  adzuna: ["Adzuna", "https://www.adzuna.es"],
+  himalayas: ["Himalayas", "https://himalayas.app"],
+  arbeitnow: ["Arbeitnow", "https://www.arbeitnow.com"],
+  getonboard: ["Get on Board", "https://www.getonbrd.com"],
+  greenhouse: ["Greenhouse", ""],
+  ashby: ["Ashby", ""],
+};
+export function sourceInfo(source?: string | null): { name: string; url: string; board: boolean } | null {
+  const s = SOURCES[(source || "").toLowerCase()];
+  if (!s) return null;
+  return { name: s[0], url: s[1], board: Boolean(s[1]) };
 }

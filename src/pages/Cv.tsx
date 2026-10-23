@@ -14,8 +14,8 @@ type CvJson = {
 type Res = { cv: CvJson; job: { title: string; company: string }; lang: string } | null;
 
 const L = {
-  es: { exp: "Experiencia", edu: "Formación", skills: "Competencias", tools: "Herramientas", langs: "Idiomas", certs: "Certificaciones", now: "Actualidad", pdf: "Descargar PDF", nf: "Este CV no existe o el enlace ha caducado." },
-  en: { exp: "Experience", edu: "Education", skills: "Skills", tools: "Tools", langs: "Languages", certs: "Certifications", now: "Present", pdf: "Download PDF", nf: "This CV doesn't exist or the link has expired." },
+  es: { exp: "Experiencia", edu: "Formación", skills: "Competencias", tools: "Herramientas", langs: "Idiomas", certs: "Certificaciones", now: "Actualidad", pdf: "Descargar PDF", nf: "Este CV no existe o el enlace ha caducado. Lo tienes siempre en tu panel, en cada candidatura.", panel: "Ir a mi panel" },
+  en: { exp: "Experience", edu: "Education", skills: "Skills", tools: "Tools", langs: "Languages", certs: "Certifications", now: "Present", pdf: "Download PDF", nf: "This CV doesn't exist or the link has expired. You always have it in your dashboard, on each application.", panel: "Go to my dashboard" },
 };
 
 export default function Cv() {
@@ -36,12 +36,20 @@ export default function Cv() {
   }, [id, k]);
 
   useEffect(() => {
-    if (d?.cv?.name) document.title = `${d.cv.name} — CV — ${d.job.company}`;
+    // el título es el nombre de archivo que propone «Guardar como PDF»: Nombre_Apellido_CV_Empresa
+    const clean = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "");
+    if (d?.cv?.name) document.title = `${clean(d.cv.name)}_CV_${clean(d.job.company || "")}`;
   }, [d]);
 
   if (d === undefined) return <div className="min-h-screen bg-white" />;
   const t = L[d?.lang === "es" ? "es" : "en"];
-  if (!d) return <div className="flex min-h-screen items-center justify-center p-6 text-center text-gray-500">{t.nf}</div>;
+  if (!d)
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center text-gray-600">
+        <p>{t.nf}</p>
+        <a href="/acceso" className="rounded-xl px-5 py-3 font-bold text-white" style={{ background: "#E8192C" }}>{t.panel}</a>
+      </div>
+    );
   const c = d.cv;
   const contact = [c.location, c.email, c.phone, c.linkedin?.replace(/^https?:\/\/(www\.)?/, "")].filter(Boolean);
   const H = ({ children }: { children: React.ReactNode }) => (
@@ -54,6 +62,7 @@ export default function Cv() {
       <style>{`@page { size: A4; margin: 12mm 14mm; } @media print { .noprint { display:none !important } .sheet { box-shadow:none !important; margin:0 !important; padding:0 !important; width:auto !important; min-height:0 !important } }`}</style>
       <div className="noprint mx-auto mb-4 flex max-w-[210mm] justify-end px-2">
         <button onClick={() => window.print()} className="rounded-lg px-4 py-2 text-sm font-bold text-white" style={{ background: "#111" }}>{t.pdf}</button>
+        <span className="ml-3 self-center text-xs text-gray-500">{d.lang === "es" ? "Elige «Guardar como PDF» en el diálogo de impresión." : "Choose “Save as PDF” in the print dialog."}</span>
       </div>
       <article className="sheet mx-auto bg-white px-[14mm] py-[12mm] shadow-lg" style={{ width: "210mm", minHeight: "297mm", fontFamily: "Inter, Helvetica, Arial, sans-serif", fontSize: "9.6pt", lineHeight: 1.38, color: "#1f2937" }}>
         <header>

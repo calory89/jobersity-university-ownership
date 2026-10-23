@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { aiTool, AiKind, AiDoc, track } from "@/lib/jb";
+import { CONFIG } from "@/config";
 import type { Lang } from "@/lib/i18n";
 
 const RED = "#E8192C";
 const INK = "#111827";
-const MUTED = "#6B7280";
-const LINE = "#ECECEC";
+const MUTED = "#5B6472";
+const LINE = "#E5E7EB";
 const SOFT = "#FFF4F4";
 
 export const TOOLS: Record<Lang, { k: AiKind; icon: string; label: string; hint: string }[]> = {
@@ -154,7 +155,12 @@ export function AiToolsBox({ lead, match, lang }: { lead: string; match: number;
   const doc = active ? docs[active] : undefined;
   return (
     <div className="mt-3 rounded-xl border p-3" style={{ borderColor: LINE, background: "#FCFCFD" }}>
-      <p className="mb-2 text-xs font-extrabold uppercase tracking-wide" style={{ color: RED }}>🤖 {lang === "es" ? "Tu asistente para esta oferta" : "Your assistant for this job"}</p>
+      <p className="mb-1 text-xs font-extrabold uppercase tracking-wide" style={{ color: RED }}>🤖 {lang === "es" ? "Tu asistente para esta oferta" : "Your assistant for this job"}</p>
+      <p className="mb-2 text-[11px]" style={{ color: MUTED }}>
+        {lang === "es"
+          ? `Cada documento nuevo cuenta como 1 uso (gratis: ${CONFIG.freeAiPerDay} al día · Pro: ${CONFIG.proAiPerDay}). Son propuestas: revísalas antes de usarlas.`
+          : `Each new document counts as 1 use (free: ${CONFIG.freeAiPerDay} a day · Pro: ${CONFIG.proAiPerDay}). They're suggestions: review before using.`}
+      </p>
       <div className="flex flex-wrap gap-1.5">
         {TOOLS[lang].map((t) => (
           <button
@@ -191,10 +197,16 @@ export function AiToolsBox({ lead, match, lang }: { lead: string; match: number;
             </p>
           ) : doc?.status === "done" ? (
             <>
+              <p className="mb-3 text-xs" style={{ color: MUTED }}>{TOOLS[lang].find((x) => x.k === active)?.hint}</p>
               <DocView content={doc.content} lang={lang} />
-              <button type="button" onClick={() => run(active, true)} className="mt-3 text-xs font-bold underline" style={{ color: MUTED }}>
-                {lang === "es" ? "Generar otra versión" : "Generate another version"}
-              </button>
+              <div className="mt-3 flex flex-wrap items-center gap-3 text-xs" style={{ color: MUTED }}>
+                <button type="button" onClick={() => run(active, true)} className="font-bold underline">
+                  {lang === "es" ? "Generar otra versión (1 uso)" : "Generate another version (1 use)"}
+                </button>
+                <span>{lang === "es" ? "¿Te ha servido?" : "Was it useful?"}</span>
+                <button type="button" aria-label={lang === "es" ? "Sí, útil" : "Yes, useful"} onClick={() => track("ai_feedback", { kind: active, v: 1 }, lead)} className="rounded border px-1.5" style={{ borderColor: LINE }}>👍</button>
+                <button type="button" aria-label={lang === "es" ? "No, poco útil" : "No, not useful"} onClick={() => track("ai_feedback", { kind: active, v: -1 }, lead)} className="rounded border px-1.5" style={{ borderColor: LINE }}>👎</button>
+              </div>
             </>
           ) : doc ? (
             <p className="text-sm font-semibold" style={{ color: RED }}>{errText(doc.error, lang)}</p>
@@ -338,7 +350,7 @@ export function ProfileScore({ lead, lang, hasCv }: { lead: string; lang: Lang; 
     <div className="mt-4 rounded-2xl border bg-white p-4" style={{ borderColor: LINE }}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-xs font-bold uppercase tracking-wide" style={{ color: RED }}>📈 {es ? "Nota de tu perfil" : "Your profile score"}</p>
+          <p className="text-xs font-bold uppercase tracking-wide" style={{ color: RED }}>📈 {es ? "Nota de tu CV" : "Your CV score"}</p>
           <p className="mt-1 text-sm" style={{ color: MUTED }}>
             {es ? "Cuánto te ayuda tu CV a conseguir entrevistas y qué cambiar para subirla." : "How much your CV helps you get interviews, and what to change to raise it."}
           </p>

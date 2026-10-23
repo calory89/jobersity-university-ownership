@@ -100,7 +100,7 @@ export default function PhoneInput({ value, onChange, country, lang, className =
           type="tel"
           inputMode="tel"
           autoComplete="tel-national"
-          placeholder={lang === "es" ? "Tu teléfono (WhatsApp)" : "Your phone (WhatsApp)"}
+          placeholder={lang === "es" ? "WhatsApp (opcional)" : "WhatsApp (optional)"}
           value={num}
           onChange={(e) => {
             const v = e.target.value;
