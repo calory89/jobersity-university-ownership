@@ -490,6 +490,11 @@ export default function Index({ forced }: { forced?: Lang }) {
                 🎉 {lang === "es" ? `${(stats as { interviews?: number }).interviews} entrevistas conseguidas por usuarios de Jobersity` : `${(stats as { interviews?: number }).interviews} interviews landed by Jobersity users`}
               </p>
             )}
+            {CONFIG.reviewsUrl && (
+              <a href={CONFIG.reviewsUrl} target="_blank" rel="noopener noreferrer" className="mt-3 block text-sm font-bold underline" style={{ color: INK }}>
+                {lang === "es" ? "Lee las reseñas verificadas de usuarios →" : "Read verified user reviews →"}
+              </a>
+            )}
             {count !== null && count >= 25 && (
               <p className="mt-6 text-sm font-medium" style={{ color: MUTED }}>{t.social(count.toLocaleString(lang === "es" ? "es-ES" : "en-GB"))}</p>
             )}
@@ -687,6 +692,11 @@ export default function Index({ forced }: { forced?: Lang }) {
                           </li>
                         ))}
                       </ul>
+                      {tipI >= 19 && (
+                        <p className="mt-4 rounded-xl p-3 text-sm" style={{ background: "#F8FAFC" }}>
+                          {lang === "es" ? "Está tardando más de lo normal. Puedes elegir tu puesto ahora o cerrar la página: seguimos y te avisamos por email." : "This is taking longer than usual. Choose your role now or close the page: we'll carry on and email you."}
+                        </p>
+                      )}
                       <button type="button" onClick={() => setWaited(true)} className="mt-4 text-sm font-semibold underline" style={{ color: MUTED }}>
                         {lang === "es" ? "Elegir mi puesto ahora" : "Choose my role now"}
                       </button>
