@@ -249,6 +249,21 @@ async function main() {
     add(countryPath(c), TODAY);
   }
 
+  // ---- empresas que contratan (las fichas /empresa/<slug> las pinta el Worker) ----
+  {
+    const top = (await rpc("jb_companies_top", { p_limit: 400 })) || [];
+    const NOTC = /^(h[ií]brido|hybrid|flexible.*|remote.*|remoto.*|worldwide|anywhere|espa[nñ]a|spain|united states|usa|uk|united kingdom|schweiz|deutschland|germany|france|europe|emea)$/i;
+    for (const lang of ["es", "en"]) {
+      const es = lang === "es";
+      const p = es ? "/empresas-que-contratan" : "/companies-hiring";
+      const alt = { es: "/empresas-que-contratan", en: "/companies-hiring", "x-default": "/empresas-que-contratan" };
+      const rows = top.filter((x) => x.jobs >= 5);
+      const body = `${nav(lang)}<h1>${es ? "Empresas que están contratando" : "Companies hiring now"}</h1><p>${es ? "Empresas con 5 o más ofertas publicadas en las últimas semanas. Se actualiza cada hora." : "Companies with 5 or more jobs posted in recent weeks. Updated every hour."}</p><ul>${rows.map((x) => `<li><a href="${es ? "/empresa/" : "/company/"}${x.slug}">${esc(x.name)}</a>: ${x.jobs} ${es ? "ofertas" : "jobs"}${(x.cities || []).filter((c) => c && !NOTC.test(c)).length ? " · " + esc((x.cities || []).filter((c) => c && !NOTC.test(c)).slice(0, 2).join(", ")) : ""}</li>`).join("")}</ul>`;
+      await write(p, page(tpl, { lang, title: es ? `Empresas que están contratando ahora (${year}) | Jobersity` : `Companies hiring now (${year}) | Jobersity`, desc: es ? "Las empresas con más ofertas de empleo abiertas en las últimas semanas, con sus ciudades y cuánto contratan en remoto." : "The companies with the most open jobs in recent weeks, with their cities and how much they hire remotely.", path: p, alt, body }));
+      add(p, TODAY, alt);
+    }
+  }
+
   // ---- índices de empleo ----
   for (const lang of ["es", "en"]) {
     const es = lang === "es";
@@ -337,7 +352,7 @@ async function main() {
   await fs.writeFile(path.join(DIST, "sitemap-offers.xml"), [...head, ...offers.map(([p, lm]) => `  <url><loc>${SITE}${p}</loc><lastmod>${lm}</lastmod></url>`), "</urlset>", ""].join("\n"));
   await fs.writeFile(
     path.join(DIST, "sitemap.xml"),
-    ['<?xml version="1.0" encoding="UTF-8"?>', '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">', `  <sitemap><loc>${SITE}/sitemap-pages.xml</loc><lastmod>${TODAY}</lastmod></sitemap>`, `  <sitemap><loc>${SITE}/sitemap-offers.xml</loc><lastmod>${TODAY}</lastmod></sitemap>`, "</sitemapindex>", ""].join("\n"),
+    ['<?xml version="1.0" encoding="UTF-8"?>', '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">', `  <sitemap><loc>${SITE}/sitemap-pages.xml</loc><lastmod>${TODAY}</lastmod></sitemap>`, `  <sitemap><loc>${SITE}/sitemap-offers.xml</loc><lastmod>${TODAY}</lastmod></sitemap>`, `  <sitemap><loc>${SITE}/sitemap-companies.xml</loc><lastmod>${TODAY}</lastmod></sitemap>`, "</sitemapindex>", ""].join("\n"),
   );
   // redirecciones 301 de URLs antiguas (las aplica el Worker de Cloudflare)
   await fs.writeFile(path.join(DIST, "redirects.json"), JSON.stringify(Object.fromEntries(Object.entries(OLD_SLUGS).map(([a, b]) => [`/empleo/${a}`, `/empleo/${b}`]))));

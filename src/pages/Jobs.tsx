@@ -5,7 +5,7 @@ import { SEO_PAGES, SeoPage } from "@/lib/seo-pages";
 import { JobRow, ago, ROLE_HINTS, CITY_HINTS } from "@/components/DemoSearch";
 import { Shell, CopyText, RED, INK, MUTED, LINE } from "@/components/Site";
 import { setMeta, SITE } from "@/lib/seo";
-import { rankJobs, offerSnippet, levelOf, annualSalary, remoteScope, requirements, roleMatcher, type Level } from "@/lib/clean";
+import { rankJobs, offerSnippet, levelOf, annualSalary, remoteScope, requirements, roleMatcher, companySlug, type Level } from "@/lib/clean";
 import { savedIds, markSeen, toggleSaved } from "@/lib/saved";
 import { interviewQuestions, introVariant } from "@/lib/roles";
 import { altFor, OLD_SLUGS } from "@/lib/seo-pages";
@@ -438,12 +438,12 @@ function JobSearchPageInner({ lang, slug }: { lang: Lang; slug: string }) {
                 `${fresh.length} ofertas publicadas en las últimas semanas, las más recientes primero.`,
                 `Hoy hay ${fresh.length} ofertas abiertas de ${page.role}${page.city ? ` en ${page.city}` : ""} de los últimos 45 días.`,
                 `Ahora mismo se buscan perfiles de ${page.role}${page.city ? ` en ${page.city}` : ""}: ${fresh.length} ofertas recientes.`,
-              ][introVariant(slug)] + `${remoteShare ? ` El ${remoteShare} % permite trabajar en remoto.` : ""}${companies.length ? ` Empresas que más contratan: ${companies.join(", ")}.` : ""}`
+              ][introVariant(slug)] + `${remoteShare ? ` El ${remoteShare} % permite trabajar en remoto.` : ""}`
             : [
                 `${fresh.length} jobs posted in recent weeks, newest first.`,
                 `${fresh.length} open ${page.role} roles${page.city ? ` in ${page.city}` : ""} from the last 45 days.`,
                 `${page.role}${page.city ? ` in ${page.city}` : ""} is hiring right now: ${fresh.length} recent jobs.`,
-              ][introVariant(slug)] + `${remoteShare ? ` ${remoteShare}% allow remote work.` : ""}${companies.length ? ` Hiring the most: ${companies.join(", ")}.` : ""}`}
+              ][introVariant(slug)] + `${remoteShare ? ` ${remoteShare}% allow remote work.` : ""}`}
       </p>
       <p className="mt-1 text-xs" style={{ color: MUTED }}>{es ? `Actualizado el ${today}` : `Updated ${today}`}</p>
       {sal && (
@@ -455,6 +455,14 @@ function JobSearchPageInner({ lang, slug }: { lang: Lang; slug: string }) {
           </div>
           <div className="mt-1 flex justify-between text-xs" style={{ color: MUTED }}><span>{sal.min}</span><span>{sal.max}</span></div>
         </div>
+      )}
+      {companies.length > 0 && (
+        <p className="mt-3 text-sm" style={{ color: MUTED }}>
+          {es ? "Empresas que más contratan aquí: " : "Hiring the most here: "}
+          {companies.map((n, i) => (
+            <span key={n}>{i ? ", " : ""}<Link to={`/${es ? "empresa" : "company"}/${companySlug(n)}`} className="font-semibold underline">{n}</Link></span>
+          ))}
+        </p>
       )}
       <AgentCta lang={lang} role={page.role} where={page.w} />
 
@@ -839,7 +847,9 @@ export function JobDetailPage() {
       <div className="mt-3 grid gap-8 pb-20 md:grid-cols-[minmax(0,1fr)_300px] md:pb-0">
         <article className="min-w-0">
           <h1 className="text-3xl font-extrabold leading-tight tracking-tight md:text-4xl">{job.title}</h1>
-          <p className="mt-2 text-lg font-semibold">{job.company}</p>
+          <p className="mt-2 text-lg font-semibold">
+            {companySlug(job.company) ? <Link to={`/${es ? "empresa" : "company"}/${companySlug(job.company)}`} className="hover:underline">{job.company}</Link> : job.company}
+          </p>
           <div className="mt-3 flex flex-wrap gap-2 text-sm">
             {job.location && <span className="rounded-full px-3 py-1 font-semibold" style={{ background: "#F3F4F6" }}>📍 {job.location}</span>}
             {job.remote && <span className="rounded-full px-3 py-1 font-semibold" style={{ background: "#F3F4F6" }}>🌍 {remoteScope(job.location, job.remote) === "world" ? (es ? "Remoto desde cualquier país" : "Remote, anywhere") : es ? "Remoto (según país)" : "Remote (country limits)"}</span>}
@@ -897,6 +907,11 @@ export function JobDetailPage() {
               <p className="text-sm font-extrabold">{es ? "Ofertas parecidas" : "Similar jobs"}</p>
               <div className="mt-2 space-y-2">{similar.map((j) => <JobRow key={j.id} j={j} lang={lang} />)}</div>
             </div>
+          )}
+          {companySlug(job.company) && (
+            <Link to={`/${es ? "empresa" : "company"}/${companySlug(job.company)}`} className="mt-3 block text-sm font-bold underline" style={{ color: MUTED }}>
+              {es ? `Más ofertas de ${job.company}` : `More jobs at ${job.company}`}
+            </Link>
           )}
           {roleSlug && (
             <Link to={pathFor(lang, roleSlug)} className="mt-3 block text-sm font-bold underline" style={{ color: MUTED }}>

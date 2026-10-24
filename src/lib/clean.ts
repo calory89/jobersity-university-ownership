@@ -178,3 +178,8 @@ export function requirements(desc: string): { must: string[]; nice: string[] } {
   out.nice = out.nice.slice(0, 5);
   return out;
 }
+
+// Mismo slug que jb_company_slug en el servidor: nombre limpio, sin acentos, minúsculas y guiones
+export function companySlug(c: string): string {
+  return cleanCompany(c).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}

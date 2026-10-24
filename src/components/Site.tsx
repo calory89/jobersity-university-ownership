@@ -104,6 +104,7 @@ export function SiteFooter({ lang, onLang }: { lang: Lang; onLang?: (l: Lang) =>
     [es ? "Ayuda" : "Help", [
       [es ? "/guias" : "/guides", es ? "Guías: CV, entrevistas, remoto" : "Guides: CVs, interviews, remote"],
       [es ? "/sueldos" : "/salaries", es ? "Sueldos por puesto y ciudad" : "Pay by role and city"],
+      [es ? "/empresas-que-contratan" : "/companies-hiring", es ? "Empresas que contratan" : "Companies hiring"],
       [es ? "/guardadas" : "/saved", es ? "Mis ofertas guardadas ★" : "My saved jobs ★"],
       [es ? "/glosario-laboral" : "/job-search-glossary", es ? "Glosario laboral" : "Job search glossary"],
       [es ? "/jobersity-vs-portales-de-empleo" : "/jobersity-vs-job-boards", es ? "Jobersity frente a los portales" : "Jobersity vs job boards"],
