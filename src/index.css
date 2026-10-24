@@ -191,4 +191,4 @@
 }
 
 html { -webkit-text-size-adjust: 100%; }
-body { font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+body { font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }

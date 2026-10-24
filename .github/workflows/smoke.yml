@@ -1,0 +1,29 @@
+name: smoke
+# Comprobación de la web en vivo cada 6 horas: páginas clave, ficha con JobPosting, 404 y 301
+on:
+  schedule: [{ cron: "17 */6 * * *" }]
+  workflow_dispatch:
+jobs:
+  vivo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Páginas clave
+        run: |
+          set -e
+          code() { curl -s -o /dev/null -w "%{http_code}" -m 30 "https://jobersity.com$1"; }
+          for p in / /es /en /empleos /jobs /empleo/marketing-en-madrid /jobs/software-engineer-in-london /guias /sueldos /metodologia /sitemap.xml /robots.txt /llms.txt; do
+            c=$(code "$p"); echo "$p $c"; [ "$c" = "200" ] || { echo "::error::$p devuelve $c"; exit 1; }
+          done
+          [ "$(code /no-existe-$RANDOM)" = "404" ] || { echo "::error::las URLs inexistentes no dan 404"; exit 1; }
+          [ "$(code /empleo/marketing-en-london)" = "301" ] || { echo "::error::falta la 301 de marketing-en-london"; exit 1; }
+      - name: Ficha de oferta con JobPosting
+        run: |
+          set -e
+          id=$(curl -s -m 30 https://jobersity.com/sitemap-offers.xml | grep -o '/oferta/[0-9]*' | head -1)
+          [ -n "$id" ] || { echo "::error::sitemap de ofertas vacío"; exit 1; }
+          html=$(curl -s -m 30 "https://jobersity.com$id")
+          echo "$html" | grep -q '"@type":"JobPosting"' || { echo "::error::$id sin JobPosting"; exit 1; }
+          echo "$html" | grep -q "<link rel=\"canonical\" href=\"https://jobersity.com$id\"" || { echo "::error::$id sin canonical propio"; exit 1; }
+          for k in title description datePosted hiringOrganization; do echo "$html" | grep -q "\"$k\"" || { echo "::error::JobPosting sin $k"; exit 1; }; done
+          echo "ok $id"

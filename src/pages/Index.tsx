@@ -427,7 +427,7 @@ export default function Index({ forced }: { forced?: Lang }) {
         @keyframes jbPulse{0%{box-shadow:0 0 0 0 rgba(232,25,44,.35)}100%{box-shadow:0 0 0 16px rgba(232,25,44,0)}}
         .jb-pulse{animation:jbPulse 1.8s ease-out infinite}
         @keyframes jbIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-        .jb-in{animation:jbIn .35s ease-out both}
+        .jb-in{animation:jbIn .18s ease-out both}
         @media (prefers-reduced-motion: reduce){.jb-pulse,.jb-in{animation:none}}
       `}</style>
 
@@ -594,6 +594,11 @@ export default function Index({ forced }: { forced?: Lang }) {
                         {lang === "es" ? "Empezar →" : "Start →"}
                       </button>
                     </div>
+                    {linkedin.trim().length > 8 && !/linkedin\.com\/in\/[^/\s?#]+/i.test(linkedin) && (
+                      <p className="mt-1.5 text-xs font-semibold" style={{ color: RED_DARK }} role="status">
+                        {lang === "es" ? "Tiene que ser la URL de tu perfil: linkedin.com/in/tu-nombre" : "It must be your profile URL: linkedin.com/in/your-name"}
+                      </p>
+                    )}
                   </form>
                   <div className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs font-semibold" style={{ color: MUTED }}>
                     {(lang === "es" ? ["✓ Gratis", "✓ Sin tarjeta", "✓ Listo en 2 minutos"] : ["✓ Free", "✓ No card", "✓ Ready in 2 minutes"]).map((x) => <span key={x}>{x}</span>)}
@@ -847,7 +852,7 @@ export default function Index({ forced }: { forced?: Lang }) {
                   <p className="mt-2" style={{ color: MUTED }}>{t.done_s(waGiven)}</p>
                   <div className="mt-4 space-y-2 text-left">
                     {first === null || first.length === 0 ? (
-                      <p className="flex items-center justify-center gap-2 rounded-xl p-3 text-sm font-semibold" style={{ background: SOFT, color: RED }}>
+                      <p className="flex items-center justify-center gap-2 rounded-xl p-3 text-sm font-semibold" style={{ background: SOFT, color: RED_DARK }}>
                         <span className="h-2 w-2 animate-pulse rounded-full" style={{ background: RED }} />
                         {lang === "es" ? "Buscando tus primeras ofertas…" : "Finding your first jobs…"}
                       </p>
@@ -858,7 +863,7 @@ export default function Index({ forced }: { forced?: Lang }) {
                           <div key={m.title + m.company} className="rounded-xl border p-3" style={{ borderColor: LINE }}>
                             <div className="flex items-start justify-between gap-2">
                               <b className="text-sm leading-snug">{m.title}</b>
-                              <span className="whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-bold" style={{ background: SOFT, color: RED }}>{m.score}%</span>
+                              <span className="whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-bold" style={{ background: SOFT, color: RED_DARK }}>{m.score}%</span>
                             </div>
                             <p className="mt-0.5 truncate text-xs" style={{ color: MUTED }}>{[m.company, m.location, m.remote ? (lang === "es" ? "Remoto" : "Remote") : ""].filter(Boolean).join(" · ")}</p>
                           </div>
@@ -960,16 +965,19 @@ export default function Index({ forced }: { forced?: Lang }) {
       <section className="px-4 pb-16 md:px-6 md:pb-20">
         <div className="mx-auto max-w-4xl overflow-hidden rounded-3xl border" style={{ borderColor: LINE }}>
           <h2 className="px-6 pt-6 text-2xl font-extrabold md:text-3xl">{t.vs_t}</h2>
-          <div className="mt-4 grid grid-cols-2 border-t text-sm font-bold uppercase tracking-wide" style={{ borderColor: LINE }}>
+          <div className="mt-4 hidden grid-cols-2 border-t text-sm font-bold uppercase tracking-wide sm:grid" style={{ borderColor: LINE }}>
             <div className="px-6 py-3" style={{ color: MUTED }}>{t.vs_a}</div>
-            <div className="px-6 py-3" style={{ color: RED, background: SOFT }}>{t.vs_b}</div>
+            <div className="px-6 py-3" style={{ color: RED_DARK, background: SOFT }}>{t.vs_b}</div>
           </div>
           {t.vs.map(([a, b]) => (
-            <div key={a} className="grid grid-cols-2 border-t text-[15px]" style={{ borderColor: LINE }}>
-              <div className="px-6 py-4" style={{ color: MUTED }}>✕ {a}</div>
-              <div className="px-6 py-4 font-semibold" style={{ background: SOFT }}>✓ {b}</div>
+            <div key={a} className="grid border-t text-[15px] sm:grid-cols-2" style={{ borderColor: LINE }}>
+              <div className="px-6 pb-1 pt-4 text-sm sm:py-4 sm:text-[15px]" style={{ color: MUTED }}><span className="sr-only">{t.vs_a}: </span>✕ {a}</div>
+              <div className="px-6 pb-4 pt-1 font-semibold sm:py-4" style={{ background: SOFT }}><span className="sr-only">{t.vs_b}: </span>✓ {b}</div>
             </div>
           ))}
+        </div>
+        <div className="mx-auto mt-6 flex max-w-4xl justify-center">
+          <a href="#empezar" onClick={() => track("cta_click", { from: "vs" })} className="rounded-xl px-6 py-3.5 font-bold text-white" style={{ background: RED }}>{t.final_cta} →</a>
         </div>
       </section>
 

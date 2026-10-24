@@ -22,6 +22,7 @@ const CountryHub = lazy(() => import("./pages/Hubs").then((m) => ({ default: m.C
 const SalaryIndex = lazy(() => import("./pages/Hubs").then((m) => ({ default: m.SalaryIndex })));
 // mismas que COUNTRIES en src/lib/seo-pages.ts (aquí sin importar la lista de páginas, que pesa)
 const HUBS: ["es" | "en", string][] = [["es", "espana"], ["es", "mexico"], ["es", "colombia"], ["es", "argentina"], ["es", "europa"], ["en", "united-kingdom"], ["en", "united-states"], ["en", "germany"], ["en", "europe"], ["en", "north-america"], ["en", "asia-pacific"]];
+const Saved = lazy(() => import("./pages/Saved"));
 const DocPage = lazy(() => import("./pages/Guides").then((m) => ({ default: m.DocPage })));
 const Access = lazy(() => import("./pages/Access"));
 
@@ -131,6 +132,8 @@ const App = () => {
           {HUBS.map(([l, s]) => (
             <Route key={s} path={l === "es" ? `/empleo-en-${s}` : `/jobs-in-${s}`} element={<CountryHub lang={l} slug={s} />} />
           ))}
+          <Route path="/guardadas" element={<Saved lang="es" />} />
+          <Route path="/saved" element={<Saved lang="en" />} />
           <Route path="/sueldos" element={<SalaryIndex lang="es" />} />
           <Route path="/salaries" element={<SalaryIndex lang="en" />} />
           <Route path="/cv/:id" element={<Cv />} />

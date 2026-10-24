@@ -12,6 +12,7 @@ import { noindex } from "@/lib/seo";
 import { CONFIG } from "@/config";
 
 const RED = "#E8192C";
+const RED_DARK = "#B9101F";
 const INK = "#111827";
 const MUTED = "#5B6472";
 const LINE = "#E5E7EB";
@@ -385,7 +386,7 @@ export default function Panel() {
       <div key={m.id} className={`group rounded-2xl border bg-white transition hover:shadow-md ${compact ? "p-3" : "p-4 md:p-5"}`} style={{ borderColor: m.status === "interview" || m.status === "offer" ? "#86EFAC" : LINE }}>
         <div className="flex items-start gap-3">
           {!compact && (
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-lg font-extrabold" style={{ background: SOFT, color: RED }} aria-hidden>
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-lg font-extrabold" style={{ background: SOFT, color: RED_DARK }} aria-hidden>
               {(m.company || "?").trim().charAt(0).toUpperCase()}
             </div>
           )}
@@ -657,7 +658,7 @@ export default function Panel() {
                 {!!lead.ai.roles?.length && (
                   <div className="mt-3 flex flex-wrap gap-1.5">
                     {lead.ai.roles.map((r) => (
-                      <span key={r} className="rounded-full px-2.5 py-1 text-xs font-bold" style={{ background: SOFT, color: RED }}>{r}</span>
+                      <span key={r} className="rounded-full px-2.5 py-1 text-xs font-bold" style={{ background: SOFT, color: RED_DARK }}>{r}</span>
                     ))}
                   </div>
                 )}
@@ -674,7 +675,7 @@ export default function Panel() {
         {!lead.cv_filename && !lead.ai_pending && id && <UploadCv id={id} lang={lang} onDone={load} />}
 
         {newCount > 0 && (
-          <p className="mt-6 inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-bold" style={{ background: SOFT, color: RED }}>✨ {t.news(newCount)}</p>
+          <p className="mt-6 inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-bold" style={{ background: SOFT, color: RED_DARK }}>✨ {t.news(newCount)}</p>
         )}
 
         {matches.length > 0 && (

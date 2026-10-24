@@ -5,7 +5,7 @@ import { SEO_PAGES, SeoPage } from "@/lib/seo-pages";
 import { JobRow, ago } from "@/components/DemoSearch";
 import { Shell, CopyText, RED, INK, MUTED, LINE } from "@/components/Site";
 import { setMeta, SITE } from "@/lib/seo";
-import { rankJobs, offerSnippet, levelOf, annualSalary, remoteScope, requirements, type Level } from "@/lib/clean";
+import { rankJobs, offerSnippet, levelOf, annualSalary, remoteScope, requirements, roleMatcher, type Level } from "@/lib/clean";
 import { savedIds, markSeen, toggleSaved } from "@/lib/saved";
 import { altFor, OLD_SLUGS } from "@/lib/seo-pages";
 import { CONFIG } from "@/config";
@@ -658,6 +658,33 @@ function ReportJob({ id, lang }: { id: number; lang: Lang }) {
   );
 }
 
+// Compara el sueldo de la oferta con el habitual de su puesto y ciudad (datos de /sueldos)
+function PayVsTypical({ job, lang }: { job: JobDetail; lang: Lang }) {
+  const es = lang === "es";
+  const [row, setRow] = useState<{ s: string; role: string; city: string; cur: string; p25: number; p75: number } | null>(null);
+  useEffect(() => {
+    fetch("/salarios.json")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows: { l: string; s: string; role: string; city: string; cur: string; p25: number; p75: number }[]) => {
+        const loc = (job.location || "").toLowerCase();
+        const cands = rows.filter((r) => r.l === lang && (!r.city || loc.includes(r.city.toLowerCase())) && roleMatcher(r.role)?.(job.title));
+        setRow(cands.sort((a, b) => Number(Boolean(b.city)) - Number(Boolean(a.city)))[0] || null);
+      })
+      .catch(() => setRow(null));
+  }, [job, lang]);
+  if (!row) return null;
+  const fmt = (n: number) => n.toLocaleString(es ? "es-ES" : "en-GB");
+  const mine = annualSalary(job.salary);
+  const verdict = mine && mine.cur === row.cur ? (mine.hi < row.p25 ? (es ? "por debajo de lo habitual" : "below typical") : mine.lo > row.p75 ? (es ? "por encima de lo habitual" : "above typical") : es ? "dentro de lo habitual" : "within the typical range") : "";
+  return (
+    <p className="mt-3 rounded-xl px-4 py-2.5 text-sm" style={{ background: "#F3F4F6" }}>
+      💶 {es ? `Sueldo habitual de ${row.role}${row.city ? ` en ${row.city}` : ""}` : `Typical ${row.role} pay${row.city ? ` in ${row.city}` : ""}`}: <b>{fmt(row.p25)} – {fmt(row.p75)} {row.cur}{es ? "/año" : "/yr"}</b>
+      {verdict && <> · {es ? "Esta oferta está" : "This job is"} <b>{verdict}</b></>}
+      {" · "}<Link to={`/${es ? "empleo" : "jobs"}/${row.s}`} className="underline">{es ? "ver más" : "see more"}</Link>
+    </p>
+  );
+}
+
 function SaveJob({ id, lang }: { id: number; lang: Lang }) {
   const es = lang === "es";
   const [on, setOn] = useState(() => savedIds().has(id));
@@ -790,6 +817,7 @@ export function JobDetailPage() {
             <span className="rounded-full px-3 py-1 font-semibold" style={{ background: "#F3F4F6" }}>💶 {job.salary || (es ? "Sueldo no publicado" : "Pay not published")}</span>
             {job.posted_at && <span className="rounded-full px-3 py-1 font-semibold" style={{ background: days !== null && days > 30 ? "#FEF3C7" : "#F3F4F6" }}>🕒 {ago(job.posted_at, lang)}{days !== null && days > 30 ? (es ? " · puede estar cerrada" : " · may be closed") : ""}</span>}
           </div>
+          <PayVsTypical job={job} lang={lang} />
           {reqs.must.length > 0 && (
             <section className="mt-6 rounded-2xl border p-5" style={{ borderColor: LINE, background: "#FAFAFA" }} aria-label={es ? "Lo que piden" : "What they ask for"}>
               <h2 className="text-base font-extrabold">{es ? "Lo que piden" : "What they ask for"}</h2>

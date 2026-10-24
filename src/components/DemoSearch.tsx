@@ -6,6 +6,7 @@ import { savedIds, seenIds, toggleSaved } from "@/lib/saved";
 import type { Lang } from "@/lib/i18n";
 
 const RED = "#E8192C";
+const RED_DARK = "#B9101F";
 const INK = "#111827";
 const MUTED = "#5B6472";
 const LINE = "#E5E7EB";
@@ -34,7 +35,7 @@ export function JobRow({ j, lang }: { j: PubJob; lang: Lang }) {
       <div className="flex items-start justify-between gap-3">
         <b className="min-w-0 text-[15px] leading-snug" style={seen ? { color: "#4B5563" } : undefined}>{j.title}</b>
         <span className="flex shrink-0 items-center gap-1.5">
-          {fresh && <span className="whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-bold" style={{ background: SOFT, color: RED }}>{es ? "Nueva" : "New"}</span>}
+          {fresh && <span className="whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-bold" style={{ background: SOFT, color: RED_DARK }}>{es ? "Nueva" : "New"}</span>}
           {seen && <span className="whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold" style={{ background: "#F3F4F6", color: MUTED }}>{es ? "Vista" : "Seen"}</span>}
           <button
             type="button"
@@ -49,7 +50,7 @@ export function JobRow({ j, lang }: { j: PubJob; lang: Lang }) {
               track("job_save", { id: j.id, on });
             }}
             className="-m-2.5 rounded-lg p-2.5 text-xl leading-none"
-            style={{ color: saved ? RED : "#9CA3AF" }}
+            style={{ color: saved ? RED : "#6B7280" }}
           >
             {saved ? "★" : "☆"}
           </button>
@@ -72,6 +73,30 @@ export function JobRow({ j, lang }: { j: PubJob; lang: Lang }) {
   );
 }
 
+// Sugerencias para autocompletar (navegador, sin peticiones)
+const ROLE_HINTS: Record<Lang, string[]> = {
+  es: ["Marketing", "Ventas", "Comercial", "Desarrollador", "Frontend", "Backend", "DevOps", "Data", "Analista de datos", "Diseñador", "Diseñador UX", "Product manager", "Project manager", "Atención al cliente", "Administrativo", "Recepcionista", "Recursos humanos", "Contable", "Analista financiero", "Ingeniero", "Electricista", "Mecánico", "Logística", "Conductor", "Camarero", "Cocinero", "Dependiente", "Limpieza", "Enfermero", "Auxiliar de enfermería", "Profesor", "Abogado"],
+  en: ["Sales", "Account manager", "Customer success", "Software engineer", "Frontend", "Backend", "Full stack developer", "DevOps", "Data analyst", "Data scientist", "Machine learning engineer", "Designer", "UX designer", "Product manager", "Project manager", "Operations manager", "Business analyst", "Financial analyst", "Accountant", "Customer support", "Recruiter", "HR", "Marketing manager", "Content writer", "Nurse", "Teacher", "Chef", "Waiter", "Electrician", "Driver"],
+};
+const CITY_HINTS = ["Madrid", "Barcelona", "Valencia", "Sevilla", "Málaga", "Bilbao", "Zaragoza", "Alicante", "Palma", "Murcia", "Valladolid", "Las Palmas", "Lisboa", "London", "Manchester", "Dublin", "Paris", "Berlin", "Munich", "Amsterdam", "Milan", "Zurich", "Copenhagen", "Stockholm", "Warsaw", "New York", "San Francisco", "Los Angeles", "Chicago", "Boston", "Seattle", "Austin", "Toronto", "Ciudad de México", "Guadalajara", "Monterrey", "Bogotá", "Medellín", "Buenos Aires", "Santiago de Chile", "Lima", "Singapore", "Sydney"];
+
+function recent(): [string, string][] {
+  try {
+    const v = JSON.parse(localStorage.getItem("jb_recent_searches") || "[]");
+    return Array.isArray(v) ? v.slice(0, 4) : [];
+  } catch {
+    return [];
+  }
+}
+function remember(q: string, w: string) {
+  try {
+    const list = [[q, w], ...recent().filter(([a, b]) => !(a === q && b === w))].slice(0, 4);
+    localStorage.setItem("jb_recent_searches", JSON.stringify(list));
+  } catch {
+    /* nada */
+  }
+}
+
 export default function DemoSearch({ lang, defaultWhere, onStart }: { lang: Lang; defaultWhere: string; onStart: (role: string) => void }) {
   const es = lang === "es";
   const [q, setQ] = useState("");
@@ -80,18 +105,34 @@ export default function DemoSearch({ lang, defaultWhere, onStart }: { lang: Lang
   const [busy, setBusy] = useState(false);
   const [last, setLast] = useState({ q: "", where: "" });
 
-  async function go(role = q) {
+  const [recents, setRecents] = useState(recent);
+  const [near, setNear] = useState("");
+  async function nearMe() {
+    try {
+      const g = await fetch("/api/geo").then((x) => x.json());
+      if (g?.city) {
+        setWhere(g.city);
+        setNear(g.city);
+      }
+    } catch {
+      /* nada */
+    }
+  }
+
+  async function go(role = q, w = where) {
     const r = role.trim();
     if (r.length < 2) return;
+    remember(r, w);
+    setRecents(recent());
     setQ(r);
     setBusy(true);
-    const got = await searchJobs(r, where, 20);
+    const got = await searchJobs(r, w, 20);
     const ranked = rankJobs(got, r);
     const out = [...ranked.main, ...ranked.related].slice(0, 6);
     setRes(out);
-    setLast({ q: r, where });
+    setLast({ q: r, where: w });
     setBusy(false);
-    track("demo_search", { q: r.slice(0, 60), where: where.slice(0, 40), n: out.length });
+    track("demo_search", { q: r.slice(0, 60), where: w.slice(0, 40), n: out.length });
   }
 
   return (
@@ -107,11 +148,20 @@ export default function DemoSearch({ lang, defaultWhere, onStart }: { lang: Lang
           className="mt-6 flex flex-col gap-2 sm:flex-row"
         >
           <label className="sr-only" htmlFor="demo-q">{es ? "Puesto" : "Role"}</label>
-          <input id="demo-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder={es ? "Puesto: marketing, ventas, enfermería…" : "Role: marketing, sales, nursing…"} className="min-w-0 flex-[2] rounded-xl border bg-white px-4 py-3.5 text-[16px] outline-none focus:border-[#E8192C]" style={{ borderColor: LINE }} />
+          <input id="demo-q" list="demo-roles" autoComplete="off" value={q} onChange={(e) => setQ(e.target.value)} placeholder={es ? "Puesto: marketing, ventas, enfermería…" : "Role: marketing, sales, nursing…"} className="min-w-0 flex-[2] rounded-xl border bg-white px-4 py-3.5 text-[16px] outline-none focus:border-[#E8192C]" style={{ borderColor: LINE }} />
           <label className="sr-only" htmlFor="demo-w">{es ? "Dónde" : "Where"}</label>
-          <input id="demo-w" value={where} onChange={(e) => setWhere(e.target.value)} placeholder={es ? "Ciudad o «remoto»" : "City or “remote”"} className="min-w-0 flex-1 rounded-xl border bg-white px-4 py-3.5 text-[16px] outline-none focus:border-[#E8192C]" style={{ borderColor: LINE }} />
+          <input id="demo-w" list="demo-cities" autoComplete="off" value={where} onChange={(e) => setWhere(e.target.value)} placeholder={es ? "Ciudad o «remoto»" : "City or “remote”"} className="min-w-0 flex-1 rounded-xl border bg-white px-4 py-3.5 text-[16px] outline-none focus:border-[#E8192C]" style={{ borderColor: LINE }} />
           <button disabled={busy} className="rounded-xl px-6 py-3.5 font-bold text-white disabled:opacity-60" style={{ background: INK }}>{busy ? "…" : es ? "Ver ofertas" : "Show jobs"}</button>
         </form>
+        <datalist id="demo-roles">{ROLE_HINTS[lang].map((r) => <option key={r} value={r} />)}</datalist>
+        <datalist id="demo-cities">{[es ? "Remoto" : "Remote", ...CITY_HINTS].map((c) => <option key={c} value={c} />)}</datalist>
+        <div className="mt-2 flex flex-wrap gap-2 text-sm">
+          <button type="button" onClick={() => setWhere(es ? "remoto" : "remote")} className="rounded-full px-3 py-1.5 font-semibold" style={{ background: "#F3F4F6" }}>🌍 {es ? "Remoto" : "Remote"}</button>
+          <button type="button" onClick={nearMe} className="rounded-full px-3 py-1.5 font-semibold" style={{ background: "#F3F4F6" }}>📍 {near ? near : es ? "Cerca de mí" : "Near me"}</button>
+          {recents.map(([a, b]) => (
+            <button key={a + b} type="button" onClick={() => { setWhere(b); go(a, b); }} className="rounded-full px-3 py-1.5" style={{ color: MUTED, background: "#F9FAFB" }}>↺ {a}{b ? ` · ${b}` : ""}</button>
+          ))}
+        </div>
         <div className="mt-3 flex flex-wrap gap-2">
           {POPULAR[lang].map((p) => (
             <a
