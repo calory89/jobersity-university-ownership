@@ -100,7 +100,7 @@ function parseSalary(raw: string | null): Sal | null {
 }
 
 // Rango de sueldos publicado en las ofertas de la página (solo la moneda y periodo más frecuentes)
-function salaryRange(jobs: PubJob[], lang: Lang): { text: string; n: number } | null {
+function salaryRange(jobs: PubJob[], lang: Lang): { text: string; n: number; min: string; max: string; p25pos: number; p75pos: number } | null {
   const rows = jobs.map((j) => parseSalary(j.salary)).filter(Boolean) as Sal[];
   if (rows.length < 5) return null;
   const key = (r: Sal) => r.cur + r.per;
@@ -114,7 +114,10 @@ function salaryRange(jobs: PubJob[], lang: Lang): { text: string; n: number } | 
   const his = sel.map((r) => r.hi).sort((a, b) => a - b);
   const fmt = (n: number) => n.toLocaleString(lang === "es" ? "es-ES" : "en-GB");
   const per = sel[0].per === "m" ? (lang === "es" ? "/mes" : "/month") : lang === "es" ? "/año" : "/year";
-  return { text: `${fmt(q(los, 0.25))} – ${fmt(q(his, 0.75))} ${sel[0].cur}${per}`, n: sel.length };
+  const lo = los[0];
+  const hi = his[his.length - 1];
+  const pos = (v: number) => (hi > lo ? Math.round(((v - lo) / (hi - lo)) * 100) : 0);
+  return { text: `${fmt(q(los, 0.25))} – ${fmt(q(his, 0.75))} ${sel[0].cur}${per}`, n: sel.length, min: `${fmt(lo)} ${sel[0].cur}`, max: `${fmt(hi)} ${sel[0].cur}`, p25pos: pos(q(los, 0.25)), p75pos: pos(q(his, 0.75)) };
 }
 
 function topCompanies(jobs: PubJob[], n = 3): string[] {
@@ -444,9 +447,14 @@ function JobSearchPageInner({ lang, slug }: { lang: Lang; slug: string }) {
       </p>
       <p className="mt-1 text-xs" style={{ color: MUTED }}>{es ? `Actualizado el ${today}` : `Updated ${today}`}</p>
       {sal && (
-        <p className="mt-4 inline-flex flex-wrap items-center gap-2 rounded-xl px-4 py-2.5 text-sm" style={{ background: "#F3F4F6" }}>
-          <b>💶 {es ? "Sueldo habitual" : "Typical pay"}:</b> {sal.text} · {es ? `según ${sal.n} ofertas con sueldo publicado` : `from ${sal.n} jobs with published pay`}
-        </p>
+        <div className="mt-4 max-w-xl rounded-xl px-4 py-3 text-sm" style={{ background: "#F3F4F6" }}>
+          <p><b>💶 {es ? "Sueldo habitual" : "Typical pay"}:</b> {sal.text} · {es ? `según ${sal.n} ofertas con sueldo publicado` : `from ${sal.n} jobs with published pay`}</p>
+          {/* barra: rango completo publicado y, resaltada, la mitad central */}
+          <div className="relative mt-2 h-2 rounded-full" style={{ background: "#D1D5DB" }} role="img" aria-label={es ? `La mitad central de los sueldos va de ${sal.text}` : `The middle half of pay is ${sal.text}`}>
+            <div className="absolute inset-y-0 rounded-full" style={{ left: `${sal.p25pos}%`, width: `${Math.max(4, sal.p75pos - sal.p25pos)}%`, background: INK }} />
+          </div>
+          <div className="mt-1 flex justify-between text-xs" style={{ color: MUTED }}><span>{sal.min}</span><span>{sal.max}</span></div>
+        </div>
       )}
       <AgentCta lang={lang} role={page.role} where={page.w} />
 
