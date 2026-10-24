@@ -96,8 +96,8 @@ async function write(p, html) {
 const nav = (lang) => {
   const es = lang === "es";
   const L = es
-    ? [["/es", "Inicio"], ["/empleos", "Ofertas de empleo"], ["/nota-cv", "Nota de tu CV"], ["/precios", "Precios"], ["/empresas", "Para empresas"], ["/ayuda", "Ayuda"]]
-    : [["/en", "Home"], ["/jobs", "Jobs"], ["/cv-score", "CV score"], ["/pricing", "Pricing"], ["/business", "For companies"], ["/help", "Help"]];
+    ? [["/es", "Inicio"], ["/empleos", "Ofertas de empleo"], ["/guias", "Guías"], ["/nota-cv", "Nota de tu CV"], ["/precios", "Precios"], ["/empresas", "Para empresas"], ["/ayuda", "Ayuda"]]
+    : [["/en", "Home"], ["/jobs", "Jobs"], ["/guides", "Guides"], ["/cv-score", "CV score"], ["/pricing", "Pricing"], ["/business", "For companies"], ["/help", "Help"]];
   return `<nav aria-label="Jobersity">${L.map(([h, t]) => `<a href="${h}" style="margin-right:14px">${esc(t)}</a>`).join("")}</nav>`;
 };
 const cta = (lang, role) => `<p><a href="${lang === "es" ? "/es" : "/en"}${role ? `?role=${encodeURIComponent(role)}` : ""}#empezar" style="display:inline-block;background:#E8192C;color:#fff;font-weight:700;padding:12px 20px;border-radius:12px;text-decoration:none">${lang === "es" ? "Sube tu CV gratis" : "Upload your CV free"}</a></p>`;
@@ -143,8 +143,17 @@ async function main() {
   }
 
   // ---- páginas de empleo: datos reales de hoy ----
-  const results = await pool(SEO_PAGES, 6, (p) => rpc("jb_search_jobs", { p_q: p.q, p_where: p.w, p_limit: 60 }));
+  // despacio (3 a la vez) y con reintentos: el borde limita a ~150 peticiones cada 10 s por IP
+  const results = await pool(SEO_PAGES, 3, async (p) => {
+    for (let t = 0; t < 4; t++) {
+      const r = await rpc("jb_search_jobs", { p_q: p.q, p_where: p.w, p_limit: 60 });
+      if (Array.isArray(r)) return r;
+      await new Promise((res) => setTimeout(res, 2500 * (t + 1)));
+    }
+    return null;
+  });
   const online = results.some((r) => Array.isArray(r) && r.length);
+  const ogFiles = new Set(await fs.readdir(path.join(DIST, "og")).catch(() => []));
   const offerIds = new Map();
   const year = new Date().getFullYear();
   for (const [i, p] of SEO_PAGES.entries()) {
@@ -185,8 +194,8 @@ async function main() {
         { "@type": "ItemList", name: h1, itemListElement: jobs.filter((j) => j.source !== "adzuna").slice(0, 20).map((j, k) => ({ "@type": "ListItem", position: k + 1, url: `${SITE}/oferta/${j.id}`, name: j.title })) },
       ],
     };
-    const empty = online && n === 0;
-    await write(`${base}${p.s}`, page(tpl, { lang: p.l, title, desc, path: `${base}${p.s}`, alt: altFor(p.l, p.s), image: `${SITE}/og/${es ? "empleo" : "jobs"}-${p.s}.png`, ld, body, noindex: empty }));
+    const empty = online && Array.isArray(results[i]) && n === 0;
+    await write(`${base}${p.s}`, page(tpl, { lang: p.l, title, desc, path: `${base}${p.s}`, alt: altFor(p.l, p.s), image: ogFiles.has(`${es ? "empleo" : "jobs"}-${p.s}.png`) ? `${SITE}/og/${es ? "empleo" : "jobs"}-${p.s}.png` : undefined, ld, body, noindex: empty }));
     if (!empty) add(`${base}${p.s}`, TODAY, altFor(p.l, p.s));
   }
 
@@ -207,6 +216,36 @@ async function main() {
     add(p, TODAY, alt);
   }
 
+  // ---- guías ----
+  const { GUIDES, guidePath } = await loadTs("src/lib/guides.ts");
+  for (const lang of ["es", "en"]) {
+    const es = lang === "es";
+    const list = GUIDES.filter((g) => g.l === lang);
+    const p = es ? "/guias" : "/guides";
+    const alt = { es: "/guias", en: "/guides", "x-default": "/guias" };
+    const body = `${nav(lang)}<h1>${es ? "Guías para encontrar trabajo" : "Job search guides"}</h1><ul>${list.map((g) => `<li><a href="${guidePath(g)}">${esc(g.h1)}</a>: ${esc(g.desc)}</li>`).join("")}</ul>`;
+    await write(p, page(tpl, { lang, title: es ? "Guías para encontrar trabajo: CV, entrevistas y empleo en remoto | Jobersity" : "Job search guides: CVs, interviews and remote work | Jobersity", desc: es ? "Guías prácticas y actualizadas para preparar tu CV, tus entrevistas y tu búsqueda de empleo en España, Latinoamérica y en remoto." : "Practical, up-to-date guides to prepare your CV, your interviews and your job search, at home, abroad or remote.", path: p, alt, body }));
+    add(p, LEGAL_DATE, alt);
+  }
+  for (const g of GUIDES) {
+    const other = GUIDES.find((x) => x.l !== g.l && x.s === g.alt);
+    const alt = other ? { [g.l]: guidePath(g), [other.l]: guidePath(other), "x-default": g.l === "es" ? guidePath(g) : guidePath(other) } : undefined;
+    const body = [
+      nav(g.l),
+      `<h1>${esc(g.h1)}</h1>`,
+      `<p>${esc(g.intro)}</p>`,
+      ...g.sections.map((s) => `<h2>${esc(s.h)}</h2>${(s.p || []).map((x) => `<p>${esc(x)}</p>`).join("")}${s.list ? `<ul>${s.list.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}`),
+      `<h2>${g.l === "es" ? "Preguntas frecuentes" : "FAQ"}</h2>${g.faq.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join("")}`,
+      cta(g.l),
+    ].join("\n");
+    const ld = { "@context": "https://schema.org", "@graph": [
+      { "@type": "Article", headline: g.h1, description: g.desc, inLanguage: g.l, dateModified: g.updated, author: { "@type": "Organization", name: "Jobersity" }, mainEntityOfPage: `${SITE}${guidePath(g)}` },
+      { "@type": "FAQPage", mainEntity: g.faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
+    ] };
+    await write(guidePath(g), page(tpl, { lang: g.l, title: g.title, desc: g.desc, path: guidePath(g), alt, ld, body }));
+    add(guidePath(g), g.updated, alt);
+  }
+
   // ---- páginas fijas ----
   const statics = [
     // [es, en, títuloES, títuloEN, descES, descEN, lastmod]
@@ -218,7 +257,7 @@ async function main() {
     ["/sobre-nosotros", "/about", "Quiénes somos | Jobersity", "About us | Jobersity", "Jobersity es un agente de empleo con IA de Equinox Investment Group LLC.", "Jobersity is an AI job agent by Equinox Investment Group LLC.", LEGAL_DATE],
     ["/privacidad", "/privacy", "Política de privacidad · Jobersity", "Privacy policy · Jobersity", "Qué datos tratamos, para qué, con quién los compartimos y cómo ejercer tus derechos.", "What data we process, why, who we share it with and how to exercise your rights.", LEGAL_DATE],
     ["/terminos", "/terms", "Términos del servicio · Jobersity", "Terms of service · Jobersity", "Condiciones del plan gratuito, del plan Pro y de su garantía.", "Conditions of the free plan, the Pro plan and its guarantee.", LEGAL_DATE],
-    ["/aviso-legal", "/legal-notice", "Aviso legal · Jobersity", "Legal notice · Jobersity", "Titular del sitio web y condiciones de uso.", "Website owner and terms of use.", LEGAL_DATE],
+    ["/aviso-legal", "/legal-notice", "Aviso legal · Jobersity", "Legal notice · Jobersity", "Quién es el titular de jobersity.com (Equinox Investment Group LLC), cómo contactar y las condiciones de uso del sitio web.", "Who owns jobersity.com (Equinox Investment Group LLC), how to contact us and the terms of use of the website.", LEGAL_DATE],
     ["/accesibilidad", "/accessibility", "Declaración de accesibilidad · Jobersity", "Accessibility statement · Jobersity", "Cómo hacemos Jobersity accesible y cómo contarnos un problema.", "How we make Jobersity accessible and how to report a problem.", LEGAL_DATE],
   ];
   for (const [pes, pen, tes, ten, des, den, lm] of statics) {
@@ -228,7 +267,7 @@ async function main() {
     add(pes, lm, alt);
     add(pen, lm, alt);
   }
-  await write("/cookies", page(tpl, { lang: "es", title: "Política de cookies · Jobersity", desc: "Qué cookies usamos y cómo cambiar tu elección.", path: "/cookies", body: `${nav("es")}<h1>Política de cookies</h1>` }));
+  await write("/cookies", page(tpl, { lang: "es", title: "Política de cookies · Jobersity", desc: "Qué cookies y almacenamiento local usa Jobersity, para qué sirve cada uno y cómo cambiar tu elección en cualquier momento.", path: "/cookies", body: `${nav("es")}<h1>Política de cookies</h1>` }));
   add("/cookies", LEGAL_DATE);
   for (const [p, l] of [["/acceso", "es"], ["/login", "en"]])
     await write(p, page(tpl, { lang: l, title: l === "es" ? "Acceder a mi panel · Jobersity" : "Log in to my dashboard · Jobersity", desc: l === "es" ? "Vuelve a tu panel de Jobersity." : "Get back to your Jobersity dashboard.", path: p, body: nav(l), noindex: true }));

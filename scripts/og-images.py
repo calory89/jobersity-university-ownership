@@ -84,7 +84,7 @@ def main():
          "Upload your CV. Your agent finds jobs that fit you and prepares every application.", "Start free →")
 
     src = open(os.path.join(ROOT, "src/lib/seo-pages.ts"), encoding="utf-8").read()
-    pages = json.loads(src[src.index("= [") + 2: src.rindex("]") + 1])
+    pages = json.loads(src[src.index("= [") + 2: src.index("];") + 1])
     out = os.path.join(pub, "og")
     os.makedirs(out, exist_ok=True)
     for p in pages:

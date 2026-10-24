@@ -65,6 +65,7 @@ export function SiteHeader({ lang, cta = true }: { lang: Lang; cta?: boolean }) 
         <nav className="flex items-center gap-4 text-sm font-semibold" style={{ color: MUTED }} aria-label={es ? "Principal" : "Main"}>
           <Link to={es ? "/empleos" : "/jobs"} className="hidden hover:text-black md:inline">{es ? "Ofertas" : "Jobs"}</Link>
           <Link to={es ? "/nota-cv" : "/cv-score"} className="hidden hover:text-black lg:inline">{es ? "Nota de tu CV" : "CV score"}</Link>
+          <Link to={es ? "/guias" : "/guides"} className="hidden hover:text-black lg:inline">{es ? "Guías" : "Guides"}</Link>
           <Link to={es ? "/precios" : "/pricing"} className="hidden hover:text-black md:inline">{es ? "Precios" : "Pricing"}</Link>
           <Link to={es ? "/empresas" : "/business"} className="hidden hover:text-black lg:inline">{es ? "Empresas" : "Companies"}</Link>
           {panel ? (
@@ -101,6 +102,7 @@ export function SiteFooter({ lang, onLang }: { lang: Lang; onLang?: (l: Lang) =>
     ]],
     [es ? "Ofertas" : "Jobs", [[es ? "/empleos" : "/jobs", es ? "Todas las búsquedas" : "All searches"], ...TOP_SEARCHES[lang].map(([s, l]) => [base + s, l] as [string, string])]],
     [es ? "Ayuda" : "Help", [
+      [es ? "/guias" : "/guides", es ? "Guías: CV, entrevistas, remoto" : "Guides: CVs, interviews, remote"],
       [es ? "/ayuda" : "/help", es ? "Centro de ayuda" : "Help centre"],
       [es ? "/acceso" : "/login", es ? "Recuperar mi panel" : "Get my dashboard back"],
       [es ? "/sobre-nosotros" : "/about", es ? "Quiénes somos" : "About us"],

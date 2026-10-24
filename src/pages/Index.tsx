@@ -464,8 +464,8 @@ export default function Index({ forced }: { forced?: Lang }) {
               <span className="h-1.5 w-1.5 animate-pulse rounded-full" style={{ background: RED }} />{" "}
               {stats
                 ? lang === "es"
-                  ? `${stats.jobs.toLocaleString("es-ES")} ofertas activas de ${stats.companies.toLocaleString("es-ES")} empresas`
-                  : `${stats.jobs.toLocaleString("en-GB")} live jobs from ${stats.companies.toLocaleString("en-GB")} companies`
+                  ? `${stats.jobs.toLocaleString("es-ES")} ofertas activas de ${stats.companies.toLocaleString("es-ES")} empresas · actualizado hoy`
+                  : `${stats.jobs.toLocaleString("en-GB")} live jobs from ${stats.companies.toLocaleString("en-GB")} companies · updated today`
                 : t.badge}
             </p>
             <h1 className="text-[34px] font-extrabold leading-[1.05] tracking-tight sm:text-[40px] md:text-[64px]">

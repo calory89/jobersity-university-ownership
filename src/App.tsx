@@ -16,6 +16,8 @@ const CvScore = lazy(() => import("./pages/Growth").then((m) => ({ default: m.Cv
 const Empresas = lazy(() => import("./pages/Growth").then((m) => ({ default: m.Empresas })));
 const JobDetailPage = lazy(() => import("./pages/Jobs").then((m) => ({ default: m.JobDetailPage })));
 const Info = lazy(() => import("./pages/Info"));
+const GuidesIndex = lazy(() => import("./pages/Guides").then((m) => ({ default: m.GuidesIndex })));
+const GuidePage = lazy(() => import("./pages/Guides").then((m) => ({ default: m.GuidePage })));
 const Access = lazy(() => import("./pages/Access"));
 
 // El WordPress antiguo del bootcamp vive en bootcamp.jobersity.com (servidor Raiola)
@@ -114,6 +116,10 @@ const App = () => {
           <Route path="/help" element={<Info page="help" forced="en" />} />
           <Route path="/sobre-nosotros" element={<Info page="about" forced="es" />} />
           <Route path="/about" element={<Info page="about" forced="en" />} />
+          <Route path="/guias" element={<GuidesIndex lang="es" />} />
+          <Route path="/guides" element={<GuidesIndex lang="en" />} />
+          <Route path="/guias/:slug" element={<GuidePage lang="es" />} />
+          <Route path="/guides/:slug" element={<GuidePage lang="en" />} />
           <Route path="/cv/:id" element={<Cv />} />
           <Route path="/bootcamp/*" element={<Bootcamp />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
