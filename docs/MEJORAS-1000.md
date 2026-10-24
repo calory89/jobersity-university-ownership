@@ -1,12 +1,12 @@
 # Las 1.000 mejoras de jobersity.com: estado
 
-Actualizado el 24 de octubre de 2026 (tras las olas 1 a 7). Página filtrable: artifact "Jobersity 1000" en claude.ai.
+Actualizado el 24 de octubre de 2026 (tras las olas 1 a 8). Página filtrable: artifact "Jobersity 1000" en claude.ai.
 
 | Estado | Nº |
 |---|---|
-| Hecho | 200 |
+| Hecho | 211 |
 | A medias | 247 |
-| Pendiente en la web | 90 |
+| Pendiente en la web | 79 |
 | Falta servidor | 280 |
 | Falta acceso de Carlos | 66 |
 | Decisión de Carlos | 117 |
@@ -63,7 +63,7 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 44 | P3 | Implanta WebSite con SearchAction apuntando al buscador de ofertas | A medias | SearchAction existe en Jobs.tsx; falta en la home y apuntar a /empleos?q=. |
 | 45 | P2 | Completa Organization con logo, sameAs, contactPoint y legalName | A medias | Organization con legalName, email y logo; faltan sameAs y contactPoint (perfiles sociales de Carlos). |
 | 46 | P3 | Marca la FAQ de la home y de landings con FAQPage solo si es visible | Hecho | FAQPage en home, landings y guías con preguntas visibles. |
-| 47 | P3 | Añade Product u Offer con precios a la sección de planes | Pendiente en la web | Añadir Offer con Gratis y Pro en EUR al JSON-LD de la home y /precios. |
+| 47 | P3 | Añade Product u Offer con precios a la sección de planes | Hecho | Service con ofertas Gratis y Pro en el JSON-LD del sitio |
 | 48 | P1 | Muestra el número de ofertas de la landing calculado en el build, no hardcodeado | Hecho | El nº de ofertas de title y description sale de los items reales del build. |
 | 49 | P1 | Calcula las cifras del hero (70.590 ofertas, 11.887 empresas) desde la base real | A medias | Contadores salen de la base con actualizado hoy; deduplicar entre fuentes es del servidor. |
 | 50 | P1 | Deduplica ofertas repetidas entre Adzuna y otras fuentes | Falta servidor | Deduplicar entre Adzuna y otras fuentes en la ingesta de la base. |
@@ -89,12 +89,12 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 70 | P0 | Declara el atributo lang correcto en <html> de cada página servida | Hecho | lang por ruta en prerender y en el Worker para fichas. |
 | 71 | P1 | Añade al robots.txt la línea Sitemap con la URL del índice de sitemaps | Hecho | robots.txt declara Sitemap: https://jobersity.com/sitemap.xml. |
 | 72 | P2 | Bloquea en robots.txt endpoints internos y parámetros de búsqueda sin valor | Hecho | robots.txt bloquea /__sb/, /api/ y parámetros de orden, guardadas y exclusión |
-| 73 | P1 | Añade X-Robots-Tag noindex a los dominios pages.dev del proyecto web-lovable | Pendiente en la web | Enviar X-Robots-Tag noindex cuando el host no sea jobersity.com en el Worker. |
+| 73 | P1 | Añade X-Robots-Tag noindex a los dominios pages.dev del proyecto web-lovable | Hecho | El envoltorio de pages.dev ya fuerza x-robots-tag noindex |
 | 74 | P2 | Revisa que el panel y las páginas privadas lleven noindex además del Disallow | Hecho | Worker añade noindex, nofollow y no-store en /panel y /cv. |
 | 75 | P1 | Verifica jobersity.com como propiedad de dominio en Search Console y Bing | Falta acceso de Carlos | Verificar dominio por DNS en Search Console y Bing con cuentas de Carlos. |
 | 76 | P2 | Analiza logs de rastreo de Googlebot con Cloudflare para detectar páginas no visitadas | Falta acceso de Carlos | Necesita Logpush o analítica de bots de Cloudflare (plan y cuenta de Carlos). |
 | 77 | P1 | Configura caché de Cloudflare por tipo de página con TTL y purga al regenerar | A medias | Fichas con max-age 600 y assets inmutables; purga por URL necesita token de Cloudflare. |
-| 78 | P2 | Sirve el sitemap de ofertas con caché corta y cabecera Last-Modified | Pendiente en la web | Servir sitemaps en el Worker con max-age 3600 y Last-Modified. |
+| 78 | P2 | Sirve el sitemap de ofertas con caché corta y cabecera Last-Modified | Hecho | Sitemaps y datos con caché de 1 h y Last-Modified (Worker) |
 | 79 | P1 | Asegura que el Bot Fight Mode de Cloudflare no bloquea a Googlebot ni a Bingbot | Falta acceso de Carlos | Revisar Bot Fight Mode y WAF en el panel de Cloudflare de Carlos. |
 | 80 | P0 | Haz visible la caja de subir CV en móvil desde el primer pintado | Hecho | Caja de subir CV sin animación de entrada. |
 | 81 | P1 | Mide Core Web Vitals reales por plantilla con Cloudflare Web Analytics | Falta acceso de Carlos | Activar Cloudflare Web Analytics con el token de Carlos. |
@@ -293,7 +293,7 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 264 | P1 | Igualar el diseño de cabecera entre home, landings y fichas | A medias | Landings, fichas y legales comparten SiteHeader; la portada usa su propia cabecera. |
 | 265 | P2 | Rediseñar el selector de idioma con nombre nativo | A medias | El pie de la portada usa botones ES/EN y otras páginas llevan a la home; falta nombre nativo y página equivalente. |
 | 266 | P1 | Revisar objetivos táctiles de 44 px en móvil | Hecho | Estrella de guardar con área táctil de 44 px |
-| 267 | P2 | Hacer los chips del buscador desplazables en horizontal en móvil | Pendiente en la web | Los chips del buscador usan flex-wrap; pasar a fila con scroll horizontal y degradado en móvil. |
+| 267 | P2 | Hacer los chips del buscador desplazables en horizontal en móvil | Hecho | Chips de búsqueda desplazables en horizontal en móvil |
 | 268 | P3 | Diseñar el FAQ como acordeón con animación y anclas | A medias | El FAQ ya es details/summary con icono que rota; faltan anclas compartibles por pregunta. |
 | 269 | P2 | Rediseñar el footer en columnas con jerarquía clara | Hecho | El pie ya está en columnas Producto, Ofertas, Ayuda y Legal con logo, idioma y contacto. |
 | 270 | P2 | Crear un diseño propio para la página /empresas | Pendiente en la web | Dar a /empresas una variante B2B más sobria reutilizando el mismo sistema. |
@@ -393,7 +393,7 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 359 | P1 | Sacar la sección de casas de RealHunt de la home | Hecho | La sección de RealHunt ya no está en la home. |
 | 360 | P2 | Mostrar RealHunt solo a quien elige trabajo remoto en el onboarding | Pendiente en la web | Mostrar el componente RealHomes en el paso final solo si eligió remoto; en el email sería del servidor. |
 | 361 | P2 | Medir con Clarity si la sección RealHunt reduce el clic en CTA | Falta acceso de Carlos | La sección ya se retiró; medir con Clarity requiere pegar el ID de Clarity en la config. |
-| 362 | P1 | Usar un único verbo de CTA en toda la home | Pendiente en la web | Conviven Sube tu CV, Empezar gratis y Activar mi agente; unificar el texto en hero, precios y cierre. |
+| 362 | P1 | Usar un único verbo de CTA en toda la home | Hecho | CTA unificado: «Sube tu CV gratis» |
 | 363 | P1 | Añadir un CTA fijo en móvil al hacer scroll | Hecho | Ya hay barra fija inferior en móvil con Sube tu CV gratis que aparece al salir del flujo. |
 | 364 | P1 | Hacer que el CTA de las landings lleve el puesto y ciudad precargados | A medias | Las landings ya pasan puesto y modalidad (?role, ?mode); falta precargar la ciudad. |
 | 365 | P1 | Cambiar el CTA de la ficha de oferta por "Postular con mi CV adaptado" | A medias | El botón dice Que mi agente aplique y precarga el puesto; falta el texto con CV adaptado y ligar esa oferta concreta. |
@@ -410,7 +410,7 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 376 | P3 | Mostrar un aviso de salida suave solo en escritorio | Pendiente en la web | Aviso de salida en escritorio con enlace a /nota-cv; enviar la nota por email sería del servidor. |
 | 377 | P2 | Recuperar a quien abandona en la pantalla de pago | Falta servidor | El email a las 24 horas a quien abandona el pago necesita evento de checkout y cron en el servidor. |
 | 378 | P2 | Reactivar usuarios gratis inactivos con nuevas ofertas | Falta servidor | Reactivar a los 14 días con ofertas nuevas es un cron de emails del servidor. |
-| 379 | P1 | Avisar en la candidatura 8 de 10 que se acerca el límite gratis | Pendiente en la web | El panel ya cuenta X de 10; añadir aviso al llegar a 8 con resumen. El email del aviso sería del servidor. |
+| 379 | P1 | Avisar en la candidatura 8 de 10 que se acerca el límite gratis | Hecho | Aviso cuando quedan 2 candidaturas gratis del mes |
 | 380 | P1 | Mostrar en el panel las ofertas que Pro habría enviado este mes | A medias | Al agotar el cupo el panel dice cuántas ofertas esperan; falta listarlas. |
 | 381 | P2 | Ofrecer la carta de presentación a medida como muestra gratis | Falta servidor | Generar la carta Pro en la primera candidatura gratis lo decide el agente del servidor. |
 | 382 | P2 | Mostrar el límite del asistente IA con contador visible | A medias | El asistente explica 12 al día y 80 en Pro; falta el contador de usos restantes, que debe dar el servidor. |
@@ -420,7 +420,7 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 386 | P2 | Añadir microcopia de tiempo estimado en cada paso | A medias | Hay Listo en 2 minutos y Paso X de Y; falta el tiempo estimado en cada paso del onboarding. |
 | 387 | P2 | Mostrar en el hero los países donde el agente busca hoy | Hecho | Países en la viñeta del hero |
 | 388 | P2 | Añadir ilustraciones o capturas reales del panel en los 4 pasos | Decisión de Carlos | Faltan capturas reales del panel, del CV generado y del aviso de WhatsApp aprobadas por Carlos. |
-| 389 | P3 | Comprobar que el CTA principal mide al menos 48 px de alto en móvil | Pendiente en la web | El botón Empezar de LinkedIn y algunos chips miden menos de 48 px; subir altura en móvil. |
+| 389 | P3 | Comprobar que el CTA principal mide al menos 48 px de alto en móvil | Hecho | CTA fijo de móvil de 48 px |
 | 390 | P3 | Usar el nombre del usuario en el panel y en los avisos | A medias | El panel ya saluda con el nombre; los avisos por email los personaliza el servidor. |
 | 391 | P3 | Añadir enlace a la nota del CV en el 404 y en páginas sin resultados | A medias | La 404 ya enlaza a la nota del CV; falta en las páginas de empleo sin resultados. |
 | 392 | P2 | Celebrar la primera entrevista con un mensaje y petición de reseña | Pendiente en la web | Mensaje de felicitación al marcar entrevista en el panel; pedir reseña verificada requiere cuenta de reseñas. |
@@ -469,7 +469,7 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 430 | P2 | Añadir opción para excluir agencias de selección y ETTs | Falta servidor | Marcar agencias y ETTs al importar (lista de intermediarios) para poder ocultarlas |
 | 431 | P1 | Añadir filtro 'Con email directo del reclutador' | Falta servidor | El dato de email del reclutador está en el backend; hay que exponerlo como campo filtrable |
 | 432 | P1 | Mostrar chips de filtros activos con botón para quitar cada uno | Hecho | Chips de filtros activos con quitar cada uno y Quitar todos encima de la lista |
-| 433 | P2 | Mostrar el número de resultados junto a cada opción de filtro | Pendiente en la web | Calcular conteos por opción de filtro sobre la lista ya cargada y mostrarlos en cada faceta |
+| 433 | P2 | Mostrar el número de resultados junto a cada opción de filtro | Hecho | Recuento junto a cada filtro y filtros vacíos desactivados |
 | 434 | P1 | Crear un panel de filtros a pantalla completa en móvil | Pendiente en la web | Hoja inferior de filtros en móvil con botón Filtros (N) y Ver N ofertas |
 | 435 | P1 | Añadir ordenación por relevancia, fecha, sueldo y encaje | A medias | Orden por recientes y sueldo; faltan relevancia y encaje (este último necesita CV y servidor) |
 | 436 | P1 | Agrupar ofertas duplicadas publicadas en varias fuentes | Falta servidor | Deduplicar entre fuentes por empresa, título y texto al importar y guardar el grupo |
@@ -501,7 +501,7 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 462 | P2 | Mostrar más ofertas de la misma empresa en la ficha | Pendiente en la web | Bloque Otras ofertas en esta empresa con una búsqueda por nombre de empresa en la ficha |
 | 463 | P1 | Hacer fijo el botón de aplicar en móvil | Hecho | Barra fija en móvil con Que mi agente aplique en la ficha; falta añadir guardar a la barra |
 | 464 | P1 | Separar claramente 'Aplicar con Jobersity' de 'Ver oferta original' | Hecho | Dos botones separados: Que mi agente aplique y Ver la oferta original |
-| 465 | P1 | Indicar el uso del cupo gratuito al aplicar | Pendiente en la web | Leer el cupo del lead guardado en el navegador y mostrar Te quedan N de 10 junto a aplicar |
+| 465 | P1 | Indicar el uso del cupo gratuito al aplicar | Hecho | Barra de cupo gratis en el panel |
 | 466 | P2 | Añadir botones de compartir oferta con enlace limpio | A medias | WhatsApp, LinkedIn y copiar enlace con OG por oferta en el Worker; faltan email y URL corta |
 | 467 | P2 | Generar imágenes Open Graph dinámicas por oferta | Pendiente en la web | Generar la imagen OG por oferta en el Worker (título, empresa, lugar, sueldo) |
 | 468 | P1 | Añadir botón 'Reportar oferta' con motivos | A medias | Reportar con motivos se guarda como evento; falta tabla propia y ocultado automático tras varios reportes |
@@ -780,7 +780,7 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 726 | P1 | Añadir hreflang al sitemap con x-default en todas las URLs | A medias | sitemap-pages ya lleva xhtml:link con x-default; x-default apunta al español y faltan URLs sin par y ofertas |
 | 727 | P1 | Detectar país con la cabecera CF-IPCountry y sugerir, nunca redirigir a la fuerza | Pendiente en la web | Leer CF-IPCountry en el Worker y pasarlo a la SPA para preseleccionar país y mostrar aviso sin redirigir |
 | 728 | P1 | Separar selector de idioma y selector de país en el footer y la cabecera | A medias | Hay selector de idioma y buscador de ciudad; falta un selector de país independiente con cookie y perfil |
-| 729 | P1 | Usar Accept-Language para elegir idioma en la raíz cuando no hay preferencia guardada | Pendiente en la web | En la raíz usar Accept-Language (ya leído en el Worker para /oferta) para destacar el idioma; x-default en inglés |
+| 729 | P1 | Usar Accept-Language para elegir idioma en la raíz cuando no hay preferencia guardada | Hecho | La raíz elige idioma con el navegador si no hay preferencia |
 | 730 | P1 | Extraer todos los textos de la SPA a ficheros de mensajes ICU por idioma | Pendiente en la web | Extraer las cadenas de i18n.ts y páginas a /locales/<idioma>.json con ICU MessageFormat |
 | 731 | P1 | Conectar el repo a una plataforma de traducción como Weblate, Crowdin o Tolgee | Falta acceso de Carlos | Conectar Weblate, Crowdin o Tolgee requiere crear la cuenta y dar acceso al repo; antes hacer el 730 |
 | 732 | P1 | Exigir revisión humana nativa antes de publicar cada idioma | Decisión de Carlos | Contratar revisores nativos por mercado; el bloqueo de despliegue por estado revisado es fácil en el build |
@@ -990,7 +990,7 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 926 | P1 | Revisa los términos de Adzuna sobre atribución y reutilización antes de abrir la API | Decisión de Carlos | Revisión legal de la licencia de Adzuna y autorización escrita antes de abrir API. |
 | 927 | P0 | Depura outliers salariales antes de publicar cualquier informe o rango en landings | A medias | cleanSalary descarta rangos imposibles y landings usan p25 a p75; falta recorte p5 a p95 y aviso de pocas ofertas. |
 | 928 | P1 | Publica una página de metodología de datos enlazada desde cada informe y landing | Hecho | Metodología enlazada desde /sueldos y llms.txt |
-| 929 | P2 | Descarga en CSV los datos agregados de cada informe con licencia CC BY | Pendiente en la web | Se puede generar CSV agregado en el build con licencia CC BY; no hay informes aún. |
+| 929 | P2 | Descarga en CSV los datos agregados de cada informe con licencia CC BY | Hecho | CSV de sueldos con licencia CC BY 4.0 |
 | 930 | P2 | Crea una sala de prensa en /prensa con logos, datos clave y contacto de prensa | A medias | La página /prensa es solo web, pero falta crear el buzón prensa@jobersity.com y cifras verificadas. |
 | 931 | P2 | Envía cada informe mensual a una lista de 50 periodistas de empleo y economía | Decisión de Carlos | Construir lista de 50 periodistas y enviar notas es trabajo comercial de Carlos. |
 | 932 | P1 | Publica rankings de sueldo por puesto y ciudad como páginas indexables | Hecho | /sueldos con rangos por puesto y ciudad, Dataset CC BY |
