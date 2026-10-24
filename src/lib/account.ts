@@ -51,9 +51,8 @@ export function mask(e: string) {
   return `${u.slice(0, 2)}•••@${d}`;
 }
 
-// Pide que se reenvíe el enlace del panel al email registrado.
-// Necesita la función jb_panel_link_request en la base de datos (ver docs/BACKEND.md).
-// Devuelve "sent" si el servidor la acepta, "manual" si aún no existe.
+// Pide que se reenvíe el enlace del panel al email registrado (función jb_panel_link_request en oykcs:
+// máx. 3 por email y hora, no revela si el email existe). Devuelve "manual" solo si falla la red.
 export async function requestPanelLink(email: string, lang: string): Promise<"sent" | "manual"> {
   try {
     const r = await fetch(`${SB_URL}/rest/v1/rpc/jb_panel_link_request`, {

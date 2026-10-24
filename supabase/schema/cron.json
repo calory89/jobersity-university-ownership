@@ -1,0 +1,140 @@
+[
+ {
+  "jobname": "jobersity-jb_adzuna_worker",
+  "schedule": "*/10 * * * *",
+  "command": "set search_path to jobersity, public, extensions; select jobersity.jb_adzuna_worker()",
+  "active": true
+ },
+ {
+  "jobname": "jobersity-jb_ai_worker",
+  "schedule": "* * * * *",
+  "command": "set search_path to jobersity, public, extensions; select jobersity.jb_ai_worker()",
+  "active": true
+ },
+ {
+  "jobname": "jobersity-jb_apply_worker",
+  "schedule": "*/5 * * * *",
+  "command": "set search_path to jobersity, public, extensions; select jb_apply_worker()",
+  "active": true
+ },
+ {
+  "jobname": "jobersity-jb_cleanup_jobs",
+  "schedule": "23 3 * * *",
+  "command": "set search_path to jobersity, public, extensions; delete from jobersity.jb_jobs j where j.posted_at < now() - interval '150 days' and not exists (select 1 from jobersity.jb_matches m where m.job_id = j.id and (m.status <> 'found' or m.user_feedback is not null))",
+  "active": true
+ },
+ {
+  "jobname": "jobersity-jb_cv_worker",
+  "schedule": "*/5 * * * *",
+  "command": "set search_path to jobersity, public, extensions; select jobersity.jb_cv_worker()",
+  "active": true
+ },
+ {
+  "jobname": "jobersity-jb_email_worker",
+  "schedule": "*/10 * * * *",
+  "command": "set search_path to jobersity, public, extensions; select jobersity.jb_email_worker()",
+  "active": true
+ },
+ {
+  "jobname": "jobersity-jb_fetch_ats",
+  "schedule": "*/10 * * * *",
+  "command": "set search_path to jobersity, public, extensions; select jobersity.jb_fetch_ats(45)",
+  "active": true
+ },
+ {
+  "jobname": "jobersity-jb_fetch_devit",
+  "schedule": "20 */12 * * *",
+  "command": "set search_path to jobersity, public, extensions; select jb_fetch_devit()",
+  "active": true
+ },
+ {
+  "jobname": "jobersity-jb_fetch_himalayas",
+  "schedule": "*/30 * * * *",
+  "command": "set search_path to jobersity, public, extensions; update jobersity.jb_settings set v='' where k='himalayas_cursor'; select jobersity.jb_fetch_himalayas(25)",
+  "active": true
+ },
+ {
+  "jobname": "jobersity-jb_fetch_jobs",
+  "schedule": "17 */6 * * *",
+  "command": "set search_path to jobersity, public, extensions; select jobersity.jb_fetch_jobs()",
+  "active": true
+ },
+ {
+  "jobname": "jobersity-jb_fetch_more",
+  "schedule": "*/15 * * * *",
+  "command": "set search_path to jobersity, public, extensions; select jb_fetch_more()",
+  "active": true
+ },
+ {
+  "jobname": "jobersity-jb_fill_desc",
+  "schedule": "5,35 * * * *",
+  "command": "set search_path to jobersity, public, extensions; select jobersity.jb_fill_desc(40)",
+  "active": true
+ },
+ {
+  "jobname": "jobersity-jb_li_worker",
+  "schedule": "* * * * *",
+  "command": "select jobersity.jb_li_worker()",
+  "active": true
+ },
+ {
+  "jobname": "jobersity-jb_match_all",
+  "schedule": "42 * * * *",
+  "command": "set search_path to jobersity, public, extensions; select jobersity.jb_match_all()",
+  "active": true
+ },
+ {
+  "jobname": "jobersity-jb_public_stats_refresh",
+  "schedule": "*/30 * * * *",
+  "command": "set search_path to jobersity, public, extensions; select jobersity.jb_public_stats_refresh()",
+  "active": true
+ },
+ {
+  "jobname": "jobersity-jb_rematch_worker",
+  "schedule": "* * * * *",
+  "command": "set search_path to jobersity, public, extensions; select jobersity.jb_rematch_worker()",
+  "active": true
+ },
+ {
+  "jobname": "jobersity-jb_trim_jobs",
+  "schedule": "7 * * * *",
+  "command": "set search_path to jobersity, public, extensions; select jobersity.jb_trim_jobs()",
+  "active": true
+ },
+ {
+  "jobname": "jobersity-jb_vacuum_full_weekly",
+  "schedule": "55 3 * * 0",
+  "command": "vacuum full jobersity.jb_jobs",
+  "active": true
+ },
+ {
+  "jobname": "jobersity-jb_vacuum_jobs",
+  "schedule": "50 3 * * *",
+  "command": "vacuum analyze jobersity.jb_jobs",
+  "active": true
+ },
+ {
+  "jobname": "jobersity-jb_vacuum_matches",
+  "schedule": "58 3 * * 0",
+  "command": "vacuum full jobersity.jb_matches",
+  "active": true
+ },
+ {
+  "jobname": "jobersity-persohna-push-tick",
+  "schedule": "17 * * * *",
+  "command": "set search_path to jobersity, public, extensions; select extensions.http_post('https://gmdalfsvtfhzepyrdmjj.supabase.co/functions/v1/persohna-push', '{\"action\":\"tick\"}', 'application/json')",
+  "active": true
+ },
+ {
+  "jobname": "jobersity-px-adzuna-work",
+  "schedule": "*/10 * * * *",
+  "command": "set search_path to jobersity, public, extensions; select jobersity.px_adzuna_work()",
+  "active": true
+ },
+ {
+  "jobname": "jobersity-px-lite-refresh",
+  "schedule": "*/15 * * * *",
+  "command": "set search_path to jobersity, public, extensions; select jobersity.px_lite_refresh(false)",
+  "active": true
+ }
+]

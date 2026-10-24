@@ -1,0 +1,118 @@
+{
+ "rls": [
+  {
+   "relname": "jb_ai_docs",
+   "relrowsecurity": true
+  },
+  {
+   "relname": "jb_ai_log",
+   "relrowsecurity": true
+  },
+  {
+   "relname": "jb_ai_queue",
+   "relrowsecurity": true
+  },
+  {
+   "relname": "jb_applications",
+   "relrowsecurity": true
+  },
+  {
+   "relname": "jb_apply_tpl",
+   "relrowsecurity": true
+  },
+  {
+   "relname": "jb_b2b",
+   "relrowsecurity": true
+  },
+  {
+   "relname": "jb_country_names",
+   "relrowsecurity": true
+  },
+  {
+   "relname": "jb_email_log",
+   "relrowsecurity": true
+  },
+  {
+   "relname": "jb_events",
+   "relrowsecurity": true
+  },
+  {
+   "relname": "jb_geo",
+   "relrowsecurity": true
+  },
+  {
+   "relname": "jb_jobs",
+   "relrowsecurity": true
+  },
+  {
+   "relname": "jb_leads",
+   "relrowsecurity": true
+  },
+  {
+   "relname": "jb_li_fetch",
+   "relrowsecurity": true
+  },
+  {
+   "relname": "jb_matches",
+   "relrowsecurity": true
+  },
+  {
+   "relname": "jb_place_alias",
+   "relrowsecurity": true
+  },
+  {
+   "relname": "jb_place_cache",
+   "relrowsecurity": true
+  },
+  {
+   "relname": "jb_secrets",
+   "relrowsecurity": true
+  },
+  {
+   "relname": "jb_settings",
+   "relrowsecurity": true
+  },
+  {
+   "relname": "jb_sources",
+   "relrowsecurity": true
+  },
+  {
+   "relname": "jb_synonyms",
+   "relrowsecurity": true
+  },
+  {
+   "relname": "px_adzuna_queue",
+   "relrowsecurity": true
+  },
+  {
+   "relname": "px_jobs_lite",
+   "relrowsecurity": true
+  }
+ ],
+ "policies": [
+  {
+   "tablename": "objects",
+   "policyname": "jobersity_jb_cv_admin_read",
+   "cmd": "SELECT",
+   "roles": "{authenticated}",
+   "qual": "((bucket_id = 'jobersity-cvs'::text) AND jobersity.jb_is_admin())",
+   "with_check": null
+  },
+  {
+   "tablename": "objects",
+   "policyname": "jobersity_jb_cv_robot_read",
+   "cmd": "SELECT",
+   "roles": "{authenticated}",
+   "qual": "((bucket_id = 'jobersity-cvs'::text) AND jobersity.jb_robot_can_read(name))",
+   "with_check": null
+  },
+  {
+   "tablename": "objects",
+   "policyname": "jobersity_jb_cv_upload",
+   "cmd": "INSERT",
+   "roles": "{anon,authenticated}",
+   "qual": null,
+   "with_check": "(bucket_id = 'jobersity-cvs'::text)"
+  }
+ ]
+}
