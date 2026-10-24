@@ -45,7 +45,7 @@ function AgentCta({ lang, role, where }: { lang: Lang; role: string; where?: str
         className="whitespace-nowrap rounded-xl px-5 py-3 font-bold text-white"
         style={{ background: RED }}
       >
-        {es ? "Activar mi agente gratis →" : "Activate my agent free →"}
+        {es ? "Sube tu CV gratis →" : "Upload your CV free →"}
       </Link>
     </div>
   );
@@ -461,19 +461,23 @@ function JobSearchPageInner({ lang, slug }: { lang: Lang; slug: string }) {
       {fresh.length > 0 && (
         <div className="mt-6 space-y-3">
           <div className="flex flex-wrap gap-2" role="group" aria-label={es ? "Filtrar" : "Filter"}>
-            {(
-              [
-                [es ? "Solo remoto" : "Remote only", f.mode === "remote", () => setF({ mode: f.mode === "remote" ? "any" : "remote" })],
-                [es ? "Presencial" : "On-site", f.mode === "onsite", () => setF({ mode: f.mode === "onsite" ? "any" : "onsite" })],
-                [es ? "Con sueldo" : "With pay", f.pay, () => setF({ pay: !f.pay })],
-                [es ? "Última semana" : "Last 7 days", f.when === "7", () => setF({ when: f.when === "7" ? "any" : "7" })],
-                [es ? "Guardadas ★" : "Saved ★", f.saved, () => setF({ saved: !f.saved })],
-              ] as [string, boolean, () => void][]
-            ).map(([l, on, fn]) => (
-              <button key={l} type="button" onClick={fn} aria-pressed={on} className="rounded-full border px-3.5 py-2 text-sm font-bold" style={on ? { background: INK, color: "#fff", borderColor: INK } : { borderColor: LINE }}>
-                {l}
-              </button>
-            ))}
+            {(() => {
+              const sv = savedIds();
+              const wk = (j: PubJob) => Boolean(j.posted_at && Date.now() - new Date(j.posted_at).getTime() < 7 * 86400000);
+              return (
+                [
+                  [es ? "Solo remoto" : "Remote only", fresh.filter((j) => j.remote).length, f.mode === "remote", () => setF({ mode: f.mode === "remote" ? "any" : "remote" })],
+                  [es ? "Presencial" : "On-site", fresh.filter((j) => !j.remote).length, f.mode === "onsite", () => setF({ mode: f.mode === "onsite" ? "any" : "onsite" })],
+                  [es ? "Con sueldo" : "With pay", fresh.filter((j) => j.salary).length, f.pay, () => setF({ pay: !f.pay })],
+                  [es ? "Última semana" : "Last 7 days", fresh.filter(wk).length, f.when === "7", () => setF({ when: f.when === "7" ? "any" : "7" })],
+                  [es ? "Guardadas ★" : "Saved ★", fresh.filter((j) => sv.has(j.id)).length, f.saved, () => setF({ saved: !f.saved })],
+                ] as [string, number, boolean, () => void][]
+              ).map(([l, n, on, fn]) => (
+                <button key={l} type="button" onClick={fn} aria-pressed={on} disabled={!n && !on} className="rounded-full border px-3.5 py-2 text-sm font-bold disabled:opacity-40" style={on ? { background: INK, color: "#fff", borderColor: INK } : { borderColor: LINE }}>
+                  {l} <span className="font-semibold opacity-70">{n}</span>
+                </button>
+              ));
+            })()}
           </div>
           <details className="rounded-xl border p-3" style={{ borderColor: LINE }}>
             <summary className="cursor-pointer text-sm font-bold">{es ? "Más filtros y orden" : "More filters and sorting"}</summary>

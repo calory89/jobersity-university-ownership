@@ -635,6 +635,11 @@ export default function Panel() {
             <div className="mt-2 h-2 overflow-hidden rounded-full" style={{ background: LINE }} role="progressbar" aria-valuemin={0} aria-valuemax={CONFIG.freeAppsPerMonth} aria-valuenow={Math.min(stats.month_applied || 0, CONFIG.freeAppsPerMonth)}>
               <div className="h-full rounded-full" style={{ width: `${Math.min(100, ((stats.month_applied || 0) / CONFIG.freeAppsPerMonth) * 100)}%`, background: (stats.month_applied || 0) >= CONFIG.freeAppsPerMonth ? RED : INK }} />
             </div>
+            {(stats.month_applied || 0) >= CONFIG.freeAppsPerMonth - 2 && (stats.month_applied || 0) < CONFIG.freeAppsPerMonth && (
+              <p className="mt-2 text-sm font-semibold" style={{ color: INK }}>
+                {lang === "es" ? `Te quedan ${CONFIG.freeAppsPerMonth - (stats.month_applied || 0)} candidaturas gratis este mes. Con Pro no hay límite mensual.` : `You have ${CONFIG.freeAppsPerMonth - (stats.month_applied || 0)} free applications left this month. Pro has no monthly cap.`}
+              </p>
+            )}
             {(stats.month_applied || 0) >= CONFIG.freeAppsPerMonth && (
               <p className="mt-2 text-sm" style={{ color: MUTED }}>
                 {lang === "es"

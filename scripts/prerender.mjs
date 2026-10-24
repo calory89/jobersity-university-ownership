@@ -225,6 +225,7 @@ async function main() {
   // ---- sueldos ----
   salaryRows.sort((a, b) => b.p75 - a.p75);
   await fs.writeFile(path.join(DIST, "salarios.json"), JSON.stringify(salaryRows));
+  await fs.writeFile(path.join(DIST, "sueldos.csv"), ["idioma,pagina,puesto,ciudad,moneda,p25_anual,p75_anual,ofertas_con_sueldo,fecha", ...salaryRows.map((r) => [r.l, `${SITE}${r.l === "es" ? "/empleo/" : "/jobs/"}${r.s}`, `"${r.role}"`, `"${r.city}"`, r.cur, r.p25, r.p75, r.n, TODAY].join(","))].join("\n") + "\n");
   for (const lang of ["es", "en"]) {
     const es = lang === "es";
     const rows = salaryRows.filter((r) => r.l === lang);

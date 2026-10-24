@@ -179,7 +179,7 @@ export default function DemoSearch({ lang, defaultWhere, onStart }: { lang: Lang
             <button key={a + b} type="button" onClick={() => { setWhere(b); go(a, b); }} className="rounded-full px-3 py-1.5" style={{ color: MUTED, background: "#F9FAFB" }}>↺ {a}{b ? ` · ${b}` : ""}</button>
           ))}
         </div>
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
           {POPULAR[lang].map((p) => (
             <a
               key={p}
@@ -188,7 +188,7 @@ export default function DemoSearch({ lang, defaultWhere, onStart }: { lang: Lang
                 e.preventDefault();
                 go(p);
               }}
-              className="rounded-full border bg-white px-3.5 py-2 text-sm font-semibold hover:border-gray-400"
+              className="shrink-0 rounded-full border bg-white px-3.5 py-2 text-sm font-semibold hover:border-gray-400"
               style={{ borderColor: LINE }}
             >
               {p}

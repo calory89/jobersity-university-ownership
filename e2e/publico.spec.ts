@@ -30,8 +30,8 @@ test("landing: lista, filtros y sin % inventado", async ({ page }) => {
   await expect(page.locator("h1")).toContainText("Marketing");
   await expect(page.locator("a[href^='/oferta/']").first()).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText(/^\d{2}%$/)).toHaveCount(0);
-  await page.getByRole("button", { name: "Solo remoto" }).click();
-  await expect(page).toHaveURL(/modo=remoto/);
+  await page.locator("button:not([disabled])", { hasText: /Solo remoto|Presencial/ }).first().click();
+  await expect(page).toHaveURL(/modo=(remoto|presencial)/);
   await axe(page);
 });
 

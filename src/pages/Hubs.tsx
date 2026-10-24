@@ -94,6 +94,7 @@ export function SalaryIndex({ lang }: { lang: Lang }) {
       <p className="mt-3 max-w-2xl" style={{ color: MUTED }}>
         {es ? "Mitad central (percentil 25 a 75) de los sueldos anuales brutos publicados en ofertas reales de los últimos 45 días. Solo aparecen búsquedas con 5 o más ofertas con sueldo. " : "Middle half (25th to 75th percentile) of gross yearly pay published in real job ads from the last 45 days. Only searches with 5 or more jobs showing pay are listed. "}
         <Link to={es ? "/metodologia" : "/methodology"} className="font-semibold underline">{es ? "Metodología" : "Methodology"}</Link>
+        {" · "}<a href="/sueldos.csv" className="font-semibold underline">{es ? "Descargar CSV (CC BY 4.0)" : "Download CSV (CC BY 4.0)"}</a>
         {fx && <span className="block text-xs">{es ? `Equivalencias en euros con el tipo de cambio del Banco Central Europeo del ${fx.date}.` : `Euro equivalents use the European Central Bank rate of ${fx.date}.`}</span>}
       </p>
       <label htmlFor="sal-q" className="sr-only">{es ? "Filtrar" : "Filter"}</label>
