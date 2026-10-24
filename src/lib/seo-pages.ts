@@ -39,3 +39,21 @@ export function altFor(lang: 'es' | 'en', slug: string): Partial<Record<'es' | '
   }
   return out;
 }
+
+// Páginas de país: agrupan las landings de sus ciudades (solo países con 2 o más landings)
+export type Country = { l: 'es' | 'en'; s: string; name: string; cities: string[] };
+export const COUNTRIES: Country[] = [
+  { l: 'es', s: 'espana', name: 'España', cities: ['Madrid', 'Barcelona', 'Valencia', 'Sevilla', 'Málaga', 'Zaragoza', 'Alicante', 'Palma', 'Las Palmas', 'Murcia', 'Valladolid'] },
+  { l: 'es', s: 'mexico', name: 'México', cities: ['México', 'Guadalajara'] },
+  { l: 'es', s: 'colombia', name: 'Colombia', cities: ['Bogotá'] },
+  { l: 'es', s: 'argentina', name: 'Argentina', cities: ['Buenos Aires'] },
+  { l: 'es', s: 'europa', name: 'Europa (fuera de España)', cities: ['Londres', 'Lisboa', 'París', 'Berlín', 'Dublín', 'Ámsterdam'] },
+  { l: 'en', s: 'united-kingdom', name: 'the United Kingdom', cities: ['London', 'Manchester', 'Edinburgh'] },
+  { l: 'en', s: 'united-states', name: 'the United States', cities: ['New York', 'San Francisco', 'Los Angeles', 'Chicago', 'Boston', 'Seattle', 'Austin'] },
+  { l: 'en', s: 'germany', name: 'Germany', cities: ['Berlin', 'Munich'] },
+  { l: 'en', s: 'europe', name: 'Europe', cities: ['London', 'Berlin', 'Munich', 'Amsterdam', 'Dublin', 'Paris', 'Lisbon', 'Madrid', 'Barcelona', 'Milan', 'Copenhagen', 'Stockholm', 'Warsaw', 'Zurich', 'Manchester', 'Edinburgh'] },
+  { l: 'en', s: 'north-america', name: 'North America', cities: ['New York', 'San Francisco', 'Los Angeles', 'Chicago', 'Boston', 'Seattle', 'Austin', 'Toronto'] },
+  { l: 'en', s: 'asia-pacific', name: 'Asia-Pacific', cities: ['Singapore', 'Sydney'] },
+];
+export const countryPath = (c: Pick<Country, 'l' | 's'>) => (c.l === 'es' ? `/empleo-en-${c.s}` : `/jobs-in-${c.s}`);
+export const pagesFor = (c: Country) => SEO_PAGES.filter((p) => p.l === c.l && c.cities.includes(p.city));

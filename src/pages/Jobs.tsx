@@ -101,13 +101,13 @@ function parseSalary(raw: string | null): Sal | null {
 // Rango de sueldos publicado en las ofertas de la página (solo la moneda y periodo más frecuentes)
 function salaryRange(jobs: PubJob[], lang: Lang): { text: string; n: number } | null {
   const rows = jobs.map((j) => parseSalary(j.salary)).filter(Boolean) as Sal[];
-  if (rows.length < 3) return null;
+  if (rows.length < 5) return null;
   const key = (r: Sal) => r.cur + r.per;
   const counts = new Map<string, number>();
   rows.forEach((r) => counts.set(key(r), (counts.get(key(r)) || 0) + 1));
   const top = [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0];
   const sel = rows.filter((r) => key(r) === top);
-  if (sel.length < 3) return null;
+  if (sel.length < 5) return null;
   const q = (arr: number[], p: number) => arr[Math.min(arr.length - 1, Math.floor(p * (arr.length - 1)))];
   const los = sel.map((r) => r.lo).sort((a, b) => a - b);
   const his = sel.map((r) => r.hi).sort((a, b) => a - b);
@@ -195,6 +195,13 @@ export function JobsIndex({ lang }: { lang: Lang }) {
           : "Real jobs we collect every day from job boards (Adzuna, Himalayas, Arbeitnow, Get on Board) and company career pages. Search yours or pick a popular search:"}
       </p>
       <JobSearchBox lang={lang} />
+      <p className="mt-6 text-sm" style={{ color: MUTED }}>
+        {es ? "Por país o región: " : "By country or region: "}
+        {(es ? [["/empleo-en-espana", "España"], ["/empleo-en-mexico", "México"], ["/empleo-en-colombia", "Colombia"], ["/empleo-en-argentina", "Argentina"], ["/empleo-en-europa", "Europa"]] : [["/jobs-in-united-kingdom", "UK"], ["/jobs-in-united-states", "US"], ["/jobs-in-germany", "Germany"], ["/jobs-in-europe", "Europe"], ["/jobs-in-north-america", "North America"], ["/jobs-in-asia-pacific", "Asia-Pacific"]]).map(([h, t], i) => (
+          <span key={h}>{i ? " · " : ""}<Link to={h} className="font-semibold underline">{t}</Link></span>
+        ))}
+        {" · "}<Link to={es ? "/sueldos" : "/salaries"} className="font-semibold underline">{es ? "Sueldos por puesto y ciudad" : "Pay by role and city"}</Link>
+      </p>
       <div className="mt-10 grid gap-6 sm:grid-cols-2 md:grid-cols-3">
         {byRole.map(([role, list]) => (
           <section key={role} className="min-w-0">
@@ -311,9 +318,10 @@ function JobSearchPageInner({ lang, slug }: { lang: Lang; slug: string }) {
   const ranked = useMemo(() => rankJobs((jobs || []).filter((j) => !j.posted_at || Date.now() - new Date(j.posted_at).getTime() < 45 * 86400000), page.q), [jobs, page.q]);
   const fresh = ranked.main;
   const related = ranked.related.slice(0, 8);
-  const sal = useMemo(() => (jobs ? salaryRange(jobs, lang) : null), [jobs, lang]);
-  const companies = useMemo(() => (jobs ? topCompanies(jobs) : []), [jobs]);
-  const remoteShare = jobs && jobs.length ? Math.round((jobs.filter((j) => j.remote).length / jobs.length) * 100) : 0;
+  // las cifras salen de las mismas ofertas que se ven en la lista
+  const sal = useMemo(() => salaryRange(fresh, lang), [fresh, lang]);
+  const companies = useMemo(() => topCompanies(fresh), [fresh]);
+  const remoteShare = fresh.length ? Math.round((fresh.filter((j) => j.remote).length / fresh.length) * 100) : 0;
 
   const payCur = useMemo(() => {
     const c = new Map<string, number>();

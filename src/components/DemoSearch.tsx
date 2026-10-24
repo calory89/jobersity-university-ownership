@@ -48,7 +48,7 @@ export function JobRow({ j, lang }: { j: PubJob; lang: Lang }) {
               setSaved(on);
               track("job_save", { id: j.id, on });
             }}
-            className="-m-1 rounded-lg p-1 text-lg leading-none"
+            className="-m-2.5 rounded-lg p-2.5 text-xl leading-none"
             style={{ color: saved ? RED : "#9CA3AF" }}
           >
             {saved ? "★" : "☆"}
@@ -114,7 +114,18 @@ export default function DemoSearch({ lang, defaultWhere, onStart }: { lang: Lang
         </form>
         <div className="mt-3 flex flex-wrap gap-2">
           {POPULAR[lang].map((p) => (
-            <button key={p} type="button" onClick={() => go(p)} className="rounded-full border bg-white px-3 py-1.5 text-sm font-semibold hover:border-gray-400" style={{ borderColor: LINE }}>{p}</button>
+            <a
+              key={p}
+              href={`/${es ? "empleo" : "jobs"}/${slugify(p)}`}
+              onClick={(e) => {
+                e.preventDefault();
+                go(p);
+              }}
+              className="rounded-full border bg-white px-3.5 py-2 text-sm font-semibold hover:border-gray-400"
+              style={{ borderColor: LINE }}
+            >
+              {p}
+            </a>
           ))}
         </div>
 

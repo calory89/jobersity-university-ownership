@@ -18,6 +18,11 @@ const JobDetailPage = lazy(() => import("./pages/Jobs").then((m) => ({ default: 
 const Info = lazy(() => import("./pages/Info"));
 const GuidesIndex = lazy(() => import("./pages/Guides").then((m) => ({ default: m.GuidesIndex })));
 const GuidePage = lazy(() => import("./pages/Guides").then((m) => ({ default: m.GuidePage })));
+const CountryHub = lazy(() => import("./pages/Hubs").then((m) => ({ default: m.CountryHub })));
+const SalaryIndex = lazy(() => import("./pages/Hubs").then((m) => ({ default: m.SalaryIndex })));
+// mismas que COUNTRIES en src/lib/seo-pages.ts (aquí sin importar la lista de páginas, que pesa)
+const HUBS: ["es" | "en", string][] = [["es", "espana"], ["es", "mexico"], ["es", "colombia"], ["es", "argentina"], ["es", "europa"], ["en", "united-kingdom"], ["en", "united-states"], ["en", "germany"], ["en", "europe"], ["en", "north-america"], ["en", "asia-pacific"]];
+const DocPage = lazy(() => import("./pages/Guides").then((m) => ({ default: m.DocPage })));
 const Access = lazy(() => import("./pages/Access"));
 
 // El WordPress antiguo del bootcamp vive en bootcamp.jobersity.com (servidor Raiola)
@@ -120,6 +125,14 @@ const App = () => {
           <Route path="/guides" element={<GuidesIndex lang="en" />} />
           <Route path="/guias/:slug" element={<GuidePage lang="es" />} />
           <Route path="/guides/:slug" element={<GuidePage lang="en" />} />
+          {["/metodologia", "/methodology", "/jobersity-vs-portales-de-empleo", "/jobersity-vs-job-boards", "/glosario-laboral", "/job-search-glossary"].map((p) => (
+            <Route key={p} path={p} element={<DocPage path={p} />} />
+          ))}
+          {HUBS.map(([l, s]) => (
+            <Route key={s} path={l === "es" ? `/empleo-en-${s}` : `/jobs-in-${s}`} element={<CountryHub lang={l} slug={s} />} />
+          ))}
+          <Route path="/sueldos" element={<SalaryIndex lang="es" />} />
+          <Route path="/salaries" element={<SalaryIndex lang="en" />} />
           <Route path="/cv/:id" element={<Cv />} />
           <Route path="/bootcamp/*" element={<Bootcamp />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}

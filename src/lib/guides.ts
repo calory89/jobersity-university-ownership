@@ -1,10 +1,10 @@
 // Guías de búsqueda de empleo (ES/EN). Contenido propio, sin rayas largas. Las usa la página /guias y el prerender.
 export type Section = { h: string; p?: string[]; list?: string[] };
-export type Guide = { l: "es" | "en"; s: string; alt: string; title: string; desc: string; h1: string; updated: string; intro: string; sections: Section[]; faq: [string, string][]; cta: string };
+export type Guide = { l: "es" | "en"; s: string; alt: string; path?: string; sources?: [string, string][]; howto?: boolean; ctaTo?: string; title: string; desc: string; h1: string; updated: string; intro: string; sections: Section[]; faq: [string, string][]; cta: string };
 
 export const GUIDES: Guide[] = [
   {
-    l: "es", s: "como-hacer-un-cv", alt: "how-to-write-a-cv", updated: "2026-10-24",
+    l: "es", s: "como-hacer-un-cv", sources: [["Europass: modelo de CV de la Unión Europea", "https://europass.europa.eu/es"], ["EURES: portal europeo de movilidad profesional", "https://eures.europa.eu/index_es"]], howto: true, alt: "how-to-write-a-cv", updated: "2026-10-24",
     title: "Cómo hacer un CV que pase los filtros y consiga entrevistas (2026) | Jobersity",
     desc: "Estructura, longitud, palabras clave y errores que descartan un CV. Con ejemplos de frases de logro y una lista para revisarlo antes de enviarlo.",
     h1: "Cómo hacer un CV que consiga entrevistas",
@@ -20,7 +20,7 @@ export const GUIDES: Guide[] = [
     cta: "Sube tu CV y la IA le pone nota y te dice qué cambiar",
   },
   {
-    l: "en", s: "how-to-write-a-cv", alt: "como-hacer-un-cv", updated: "2026-10-24",
+    l: "en", s: "how-to-write-a-cv", sources: [["National Careers Service (UK): CV sections", "https://nationalcareers.service.gov.uk/careers-advice/cv-sections"], ["Europass CV builder", "https://europass.europa.eu/en"]], howto: true, alt: "como-hacer-un-cv", updated: "2026-10-24",
     title: "How to write a CV that gets past filters and lands interviews (2026) | Jobersity",
     desc: "Structure, length, keywords and the mistakes that get a CV rejected. With achievement examples and a checklist to review it before you send it.",
     h1: "How to write a CV that gets interviews",
@@ -36,7 +36,7 @@ export const GUIDES: Guide[] = [
     cta: "Upload your CV and our AI scores it and tells you what to change",
   },
   {
-    l: "es", s: "preguntas-entrevista-de-trabajo", alt: "job-interview-questions", updated: "2026-10-24",
+    l: "es", s: "preguntas-entrevista-de-trabajo", sources: [["SEPE: servicios para personas que buscan empleo", "https://www.sepe.es/HomeSepe/es/Personas.html"]], alt: "job-interview-questions", updated: "2026-10-24",
     title: "Preguntas de entrevista de trabajo y cómo responderlas (2026) | Jobersity",
     desc: "Las preguntas que más se repiten en entrevistas, qué buscan con cada una y cómo preparar respuestas con el método STAR. Incluye preguntas para hacer tú al final.",
     h1: "Preguntas de entrevista de trabajo y cómo responderlas",
@@ -51,7 +51,7 @@ export const GUIDES: Guide[] = [
     cta: "Practica la entrevista con tu agente de Jobersity",
   },
   {
-    l: "en", s: "job-interview-questions", alt: "preguntas-entrevista-de-trabajo", updated: "2026-10-24",
+    l: "en", s: "job-interview-questions", sources: [["National Careers Service (UK): interview advice", "https://nationalcareers.service.gov.uk/careers-advice/interview-advice"], ["CareerOneStop (US Department of Labor): interview", "https://www.careeronestop.org/JobSearch/Interview/interview.aspx"]], alt: "preguntas-entrevista-de-trabajo", updated: "2026-10-24",
     title: "Common job interview questions and how to answer them (2026) | Jobersity",
     desc: "The questions that come up most, what the interviewer wants to learn from each and how to prepare answers with the STAR method. Plus questions to ask at the end.",
     h1: "Job interview questions and how to answer them",
@@ -66,7 +66,7 @@ export const GUIDES: Guide[] = [
     cta: "Practise the interview with your Jobersity agent",
   },
   {
-    l: "es", s: "buscar-trabajo-en-remoto", alt: "how-to-find-a-remote-job", updated: "2026-10-24",
+    l: "es", s: "buscar-trabajo-en-remoto", sources: [["EURES: vivir y trabajar en otro país de la UE", "https://eures.europa.eu/living-and-working_es"], ["Comisión Europea: teletrabajo y seguridad social", "https://ec.europa.eu/social/main.jsp?catId=1597&langId=es"]], alt: "how-to-find-a-remote-job", updated: "2026-10-24",
     title: "Cómo encontrar trabajo en remoto en 2026: dónde buscar y cómo destacar | Jobersity",
     desc: "Qué significa realmente «remoto» en una oferta, dónde están las ofertas, cómo adaptar el CV y qué revisar del contrato si la empresa está en otro país.",
     h1: "Cómo encontrar trabajo en remoto",
@@ -81,7 +81,7 @@ export const GUIDES: Guide[] = [
     cta: "Activa tu agente y que busque trabajo en remoto por ti",
   },
   {
-    l: "en", s: "how-to-find-a-remote-job", alt: "buscar-trabajo-en-remoto", updated: "2026-10-24",
+    l: "en", s: "how-to-find-a-remote-job", sources: [["EURES: living and working in another EU country", "https://eures.europa.eu/living-and-working_en"]], alt: "buscar-trabajo-en-remoto", updated: "2026-10-24",
     title: "How to find a remote job in 2026: where to look and how to stand out | Jobersity",
     desc: "What “remote” really means in a job ad, where the jobs are, how to tailor your CV and what to check in the contract if the company is abroad.",
     h1: "How to find a remote job",
@@ -96,7 +96,7 @@ export const GUIDES: Guide[] = [
     cta: "Activate your agent and let it find remote jobs for you",
   },
   {
-    l: "es", s: "cv-por-pais", alt: "cv-by-country", updated: "2026-10-24",
+    l: "es", s: "cv-por-pais", sources: [["Europass: CV europeo", "https://europass.europa.eu/es"], ["EURES: condiciones de vida y trabajo por país", "https://eures.europa.eu/living-and-working_es"]], alt: "cv-by-country", updated: "2026-10-24",
     title: "Cómo es el CV en cada país: foto, longitud y datos personales | Jobersity",
     desc: "Diferencias de CV entre España, Latinoamérica, Reino Unido, Estados Unidos, Alemania, Francia y otros países: foto, edad, longitud, idioma y formato.",
     h1: "Cómo es el CV en cada país",
@@ -114,7 +114,7 @@ export const GUIDES: Guide[] = [
     cta: "Tu agente adapta tu CV al país y al idioma de cada oferta",
   },
   {
-    l: "en", s: "cv-by-country", alt: "cv-por-pais", updated: "2026-10-24",
+    l: "en", s: "cv-by-country", sources: [["Europass CV", "https://europass.europa.eu/en"], ["EURES: living and working conditions by country", "https://eures.europa.eu/living-and-working_en"]], alt: "cv-por-pais", updated: "2026-10-24",
     title: "CV conventions by country: photo, length and personal details | Jobersity",
     desc: "How CVs differ across the UK, US, Germany, France, Spain, Latin America and more: photo, age, length, language and format.",
     h1: "CV conventions by country",
@@ -133,4 +133,4 @@ export const GUIDES: Guide[] = [
   },
 ];
 
-export const guidePath = (g: Pick<Guide, "l" | "s">) => `/${g.l === "es" ? "guias" : "guides"}/${g.s}`;
+export const guidePath = (g: Pick<Guide, "l" | "s" | "path">) => g.path || `/${g.l === "es" ? "guias" : "guides"}/${g.s}`;

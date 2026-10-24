@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import type { Lang } from "@/lib/i18n";
 import { myPanelId } from "@/lib/account";
 import { hasTrackers, openConsent } from "@/lib/analytics";
@@ -103,6 +103,10 @@ export function SiteFooter({ lang, onLang }: { lang: Lang; onLang?: (l: Lang) =>
     [es ? "Ofertas" : "Jobs", [[es ? "/empleos" : "/jobs", es ? "Todas las búsquedas" : "All searches"], ...TOP_SEARCHES[lang].map(([s, l]) => [base + s, l] as [string, string])]],
     [es ? "Ayuda" : "Help", [
       [es ? "/guias" : "/guides", es ? "Guías: CV, entrevistas, remoto" : "Guides: CVs, interviews, remote"],
+      [es ? "/sueldos" : "/salaries", es ? "Sueldos por puesto y ciudad" : "Pay by role and city"],
+      [es ? "/glosario-laboral" : "/job-search-glossary", es ? "Glosario laboral" : "Job search glossary"],
+      [es ? "/jobersity-vs-portales-de-empleo" : "/jobersity-vs-job-boards", es ? "Jobersity frente a los portales" : "Jobersity vs job boards"],
+      [es ? "/metodologia" : "/methodology", es ? "Metodología de datos" : "Data methodology"],
       [es ? "/ayuda" : "/help", es ? "Centro de ayuda" : "Help centre"],
       [es ? "/acceso" : "/login", es ? "Recuperar mi panel" : "Get my dashboard back"],
       [es ? "/sobre-nosotros" : "/about", es ? "Quiénes somos" : "About us"],
@@ -156,12 +160,46 @@ export function SiteFooter({ lang, onLang }: { lang: Lang; onLang?: (l: Lang) =>
                 ))}
               </div>
             ) : (
-              <Link to={es ? "/en" : "/es"} className="font-bold hover:text-black" hrefLang={es ? "en" : "es"}>{es ? "English" : "Español"}</Link>
+              <OtherLang es={es} />
             )}
           </div>
         </div>
       </div>
     </footer>
+  );
+}
+
+// Enlace al idioma contrario que lleva a la misma página (lee el hreflang de la página actual)
+function OtherLang({ es }: { es: boolean }) {
+  const loc = useLocation();
+  const other = es ? "en" : "es";
+  const [to, setTo] = useState(es ? "/en" : "/es");
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const href = document.head.querySelector(`link[rel="alternate"][hreflang="${other}"]`)?.getAttribute("href");
+      try {
+        setTo(href ? new URL(href).pathname : es ? "/en" : "/es");
+      } catch {
+        setTo(es ? "/en" : "/es");
+      }
+    }, 400);
+    return () => clearTimeout(t);
+  }, [loc.pathname, other, es]);
+  return (
+    <Link
+      to={to}
+      onClick={() => {
+        try {
+          localStorage.setItem("jb_lang", other);
+        } catch {
+          /* nada */
+        }
+      }}
+      className="font-bold hover:text-black"
+      hrefLang={other}
+    >
+      {es ? "English" : "Español"}
+    </Link>
   );
 }
 

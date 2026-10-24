@@ -27,6 +27,8 @@ for (const f of files) {
   if (!canon) problems.push(`${rel}: sin canonical`);
   else if (!canon.endsWith(rel)) problems.push(`${rel}: canonical apunta a ${canon}`);
   if (desc.length < 50) problems.push(`${rel}: description corta o vacía`);
+  const h1 = (h.match(/<h1[\s>]/g) || []).length;
+  if (h1 !== 1) problems.push(`${rel}: ${h1} H1 (debe haber uno)`);
   if (/—/.test(title + desc)) problems.push(`${rel}: raya larga en title o description`);
   for (const [k, v] of [["title", title], ["canonical", canon]]) {
     if (!v) continue;

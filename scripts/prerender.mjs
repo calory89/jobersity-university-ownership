@@ -106,8 +106,8 @@ async function main() {
   const tplPath = path.join(DIST, "index.html");
   const tpl = await fs.readFile(tplPath, "utf8");
   const { T } = await loadTs("src/lib/i18n.ts");
-  const { SEO_PAGES, OLD_SLUGS, altFor } = await loadTs("src/lib/seo-pages.ts");
-  const { rankJobs } = await loadTs("src/lib/clean.ts");
+  const { SEO_PAGES, OLD_SLUGS, altFor, COUNTRIES, countryPath, pagesFor } = await loadTs("src/lib/seo-pages.ts");
+  const { rankJobs, annualSalary } = await loadTs("src/lib/clean.ts");
   const { CONFIG } = await loadTs("src/config.ts");
   const jb = await fs.readFile(path.join(ROOT, "src/lib/jb.ts"), "utf8");
   rpc.cfg = { SB_URL: jb.match(/SB_URL = "([^"]+)"/)[1], SB_ANON: jb.match(/"(eyJ[^"]+)"/)[1] };
@@ -155,6 +155,8 @@ async function main() {
   const online = results.some((r) => Array.isArray(r) && r.length);
   const ogFiles = new Set(await fs.readdir(path.join(DIST, "og")).catch(() => []));
   const offerIds = new Map();
+  const salaryRows = [];
+  const pct = (arr, p) => arr[Math.min(arr.length - 1, Math.floor(p * (arr.length - 1)))];
   const year = new Date().getFullYear();
   for (const [i, p] of SEO_PAGES.entries()) {
     const es = p.l === "es";
@@ -163,6 +165,14 @@ async function main() {
     const where = p.city ? (es ? ` en ${p.city}` : ` in ${p.city}`) : "";
     const h1 = p.city ? (es ? `Empleo de ${p.role} en ${p.city}` : `${p.role} jobs in ${p.city}`) : es ? `Ofertas de empleo de ${p.role}` : `${p.role} jobs`;
     const n = jobs.length;
+    {
+      const sals = jobs.map((j) => annualSalary(j.salary)).filter(Boolean);
+      const counts = {};
+      sals.forEach((x) => (counts[x.cur] = (counts[x.cur] || 0) + 1));
+      const cur = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0];
+      const sel = sals.filter((x) => x.cur === cur);
+      if (sel.length >= 5) salaryRows.push({ l: p.l, s: p.s, role: p.role, city: p.city, cur, p25: Math.round(pct(sel.map((x) => x.lo).sort((a, b) => a - b), 0.25) / 100) * 100, p75: Math.round(pct(sel.map((x) => x.hi).sort((a, b) => a - b), 0.75) / 100) * 100, n: sel.length });
+    }
     const title = online
       ? es ? `${n} ofertas de ${p.role}${where} (${year}) | Jobersity` : `${n} ${p.role} jobs${where} (${year}) | Jobersity`
       : `${h1} | Jobersity`;
@@ -199,6 +209,32 @@ async function main() {
     if (!empty) add(`${base}${p.s}`, TODAY, altFor(p.l, p.s));
   }
 
+  // ---- sueldos ----
+  salaryRows.sort((a, b) => b.p75 - a.p75);
+  await fs.writeFile(path.join(DIST, "salarios.json"), JSON.stringify(salaryRows));
+  for (const lang of ["es", "en"]) {
+    const es = lang === "es";
+    const rows = salaryRows.filter((r) => r.l === lang);
+    const p = es ? "/sueldos" : "/salaries";
+    const alt = { es: "/sueldos", en: "/salaries", "x-default": "/sueldos" };
+    const fmt = (x) => x.toLocaleString(es ? "es-ES" : "en-GB");
+    const body = `${nav(lang)}<h1>${es ? "Sueldos por puesto y ciudad" : "Pay by role and city"}</h1><p>${es ? "Mitad central (percentil 25 a 75) de los sueldos anuales brutos publicados en ofertas reales de los últimos 45 días." : "Middle half (25th to 75th percentile) of gross yearly pay published in real job ads from the last 45 days."}</p><table><tr><th>${es ? "Puesto" : "Role"}</th><th>${es ? "Ciudad" : "City"}</th><th>${es ? "Sueldo habitual" : "Typical pay"}</th><th>n</th></tr>${rows.map((r) => `<tr><td><a href="${es ? "/empleo/" : "/jobs/"}${r.s}">${esc(r.role)}</a></td><td>${esc(r.city || (es ? "Todas" : "All"))}</td><td>${fmt(r.p25)} - ${fmt(r.p75)} ${r.cur}</td><td>${r.n}</td></tr>`).join("")}</table>`;
+    const ld = { "@context": "https://schema.org", "@type": "Dataset", name: es ? "Sueldos publicados en ofertas de empleo por puesto y ciudad" : "Pay published in job ads by role and city", description: es ? "Percentiles 25 y 75 del sueldo anual bruto publicado en ofertas reales de los últimos 45 días, por puesto y ciudad." : "25th and 75th percentile of gross yearly pay published in real job ads from the last 45 days, by role and city.", creator: { "@type": "Organization", name: "Jobersity" }, dateModified: TODAY, license: "https://creativecommons.org/licenses/by/4.0/", url: `${SITE}${p}` };
+    await write(p, page(tpl, { lang, title: es ? `Sueldos por puesto y ciudad según ofertas reales (${year}) | Jobersity` : `Pay by role and city from real job ads (${year}) | Jobersity`, desc: es ? "Rango de sueldo habitual (percentil 25 a 75) publicado en ofertas de empleo reales de las últimas semanas, por puesto y ciudad. Con metodología abierta." : "Typical pay range (25th to 75th percentile) published in real job ads from recent weeks, by role and city. Open methodology.", path: p, alt, ld, body }));
+    add(p, TODAY, alt);
+  }
+
+  // ---- países y regiones ----
+  for (const c of COUNTRIES) {
+    const es = c.l === "es";
+    const list = pagesFor(c);
+    const h1 = es ? `Ofertas de empleo en ${c.name}` : `Jobs in ${c.name}`;
+    const cities = c.cities.filter((x) => list.some((p) => p.city === x));
+    const body = `${nav(c.l)}<h1>${esc(h1)}</h1>${cities.map((city) => `<h2>${esc(city)}</h2><ul>${list.filter((p) => p.city === city).map((p) => `<li><a href="${es ? "/empleo/" : "/jobs/"}${p.s}">${esc(p.role)}</a></li>`).join("")}</ul>`).join("")}`;
+    await write(countryPath(c), page(tpl, { lang: c.l, title: es ? `${h1}: por ciudad y puesto (${year}) | Jobersity` : `${h1} by city and role (${year}) | Jobersity`, desc: es ? `Ofertas de empleo actualizadas cada día en ${c.name}: ${cities.slice(0, 6).join(", ")} y más. Elige ciudad y puesto o deja que tu agente aplique por ti.` : `Jobs updated every day in ${c.name}: ${cities.slice(0, 6).join(", ")} and more. Pick a city and role or let your agent apply for you.`, path: countryPath(c), body }));
+    add(countryPath(c), TODAY);
+  }
+
   // ---- índices de empleo ----
   for (const lang of ["es", "en"]) {
     const es = lang === "es";
@@ -218,6 +254,8 @@ async function main() {
 
   // ---- guías ----
   const { GUIDES, guidePath } = await loadTs("src/lib/guides.ts");
+  const { DOCS } = await loadTs("src/lib/docs.ts");
+  const ALLG = [...GUIDES, ...DOCS];
   for (const lang of ["es", "en"]) {
     const es = lang === "es";
     const list = GUIDES.filter((g) => g.l === lang);
@@ -227,8 +265,8 @@ async function main() {
     await write(p, page(tpl, { lang, title: es ? "Guías para encontrar trabajo: CV, entrevistas y empleo en remoto | Jobersity" : "Job search guides: CVs, interviews and remote work | Jobersity", desc: es ? "Guías prácticas y actualizadas para preparar tu CV, tus entrevistas y tu búsqueda de empleo en España, Latinoamérica y en remoto." : "Practical, up-to-date guides to prepare your CV, your interviews and your job search, at home, abroad or remote.", path: p, alt, body }));
     add(p, LEGAL_DATE, alt);
   }
-  for (const g of GUIDES) {
-    const other = GUIDES.find((x) => x.l !== g.l && x.s === g.alt);
+  for (const g of ALLG) {
+    const other = ALLG.find((x) => x.l !== g.l && x.s === g.alt);
     const alt = other ? { [g.l]: guidePath(g), [other.l]: guidePath(other), "x-default": g.l === "es" ? guidePath(g) : guidePath(other) } : undefined;
     const body = [
       nav(g.l),
@@ -236,12 +274,15 @@ async function main() {
       `<p>${esc(g.intro)}</p>`,
       ...g.sections.map((s) => `<h2>${esc(s.h)}</h2>${(s.p || []).map((x) => `<p>${esc(x)}</p>`).join("")}${s.list ? `<ul>${s.list.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}`),
       `<h2>${g.l === "es" ? "Preguntas frecuentes" : "FAQ"}</h2>${g.faq.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join("")}`,
+      g.sources ? `<h2>${g.l === "es" ? "Fuentes oficiales" : "Official sources"}</h2><ul>${g.sources.map(([t, u]) => `<li><a href="${esc(u)}" rel="noopener">${esc(t)}</a></li>`).join("")}</ul>` : "",
       cta(g.l),
     ].join("\n");
-    const ld = { "@context": "https://schema.org", "@graph": [
+    const graph = [
       { "@type": "Article", headline: g.h1, description: g.desc, inLanguage: g.l, dateModified: g.updated, author: { "@type": "Organization", name: "Jobersity" }, mainEntityOfPage: `${SITE}${guidePath(g)}` },
       { "@type": "FAQPage", mainEntity: g.faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
-    ] };
+    ];
+    if (g.howto) graph.push({ "@type": "HowTo", name: g.h1, description: g.desc, step: g.sections.map((x, i) => ({ "@type": "HowToStep", position: i + 1, name: x.h, text: [...(x.p || []), ...(x.list || [])].join(" ") })) });
+    const ld = { "@context": "https://schema.org", "@graph": graph };
     await write(guidePath(g), page(tpl, { lang: g.l, title: g.title, desc: g.desc, path: guidePath(g), alt, ld, body }));
     add(guidePath(g), g.updated, alt);
   }
