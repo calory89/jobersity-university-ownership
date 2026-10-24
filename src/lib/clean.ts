@@ -13,8 +13,9 @@ export function cleanTitle(t: string): string {
   s = s.replace(/\s*[([]\s*(m|f|w|h|d|x|v)\s*(\/\s*(m|f|w|h|d|x|v)\s*)+[)\]]\s*/gi, " ").trim();
   s = s.replace(/\s*[-|·]\s*(urgente|urgent|asap)\s*!*$/i, "").replace(/^(urgente|urgent)\s*[:!-]\s*/i, "");
   const letters = s.replace(/[^A-Za-zÀ-ÿ]/g, "");
-  if (letters.length > 6 && letters === letters.toUpperCase()) {
-    s = s.toLowerCase().replace(/(^|[\s/(-])([a-zà-ÿ])/g, (_m, a, b) => a + b.toUpperCase());
+  const upper = letters.replace(/[^A-ZÀ-Þ]/g, "").length;
+  if (letters.length > 6 && upper / letters.length > 0.7) {
+    s = s.toLowerCase().replace(/(^|[\s(-])([a-zà-ÿ])/g, (_m, a, b) => a + b.toUpperCase());
     s = s.replace(/\b(Y|De|Del|La|El|En|Of|And|The|For|In|To)\b/g, (w, _x, i) => (i === 0 ? w : w.toLowerCase()));
     s = s.replace(/\b(Seo|Sem|Crm|Erp|Sap|Hr|It|Ai|Ui|Ux|Qa|B2b|B2c|Saas|Aws|Gcp)\b/g, (w) => w.toUpperCase());
   }
@@ -95,12 +96,14 @@ export function roleMatcher(q: string): ((title: string) => boolean) | null {
 // Orden: primero las del puesto (más recientes antes dentro de la misma semana), luego el resto como "relacionadas"
 export function rankJobs<T extends RawJob>(jobs: T[], q: string, now = Date.now()): { main: T[]; related: T[] } {
   const m = roleMatcher(q);
+  const strong = ROLE_TERMS.some(([re]) => re.test(norm(q).trim()));
   const age = (j: T) => (j.posted_at ? Math.max(0, Math.floor((now - new Date(j.posted_at).getTime()) / DAY)) : 30);
   const bucket = (j: T) => (age(j) <= 7 ? 0 : age(j) <= 21 ? 1 : 2);
   const sort = (a: T, b: T) => bucket(a) - bucket(b) || (b.score || 0) - (a.score || 0) || age(a) - age(b);
   const all = jobs.map((j) => cleanJob(j));
   if (!m) return { main: all.sort(sort), related: [] };
-  return { main: all.filter((j) => m(j.title)).sort(sort), related: all.filter((j) => !m(j.title)).sort(sort) };
+  // con diccionario sabemos que lo que no casa no es del puesto: no se enseña como "relacionado"
+  return { main: all.filter((j) => m(j.title)).sort(sort), related: strong ? [] : all.filter((j) => !m(j.title)).sort(sort) };
 }
 
 // Meta description legible para una ficha: sin MAYÚSCULAS de cabecera ni saltos

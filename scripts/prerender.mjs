@@ -206,7 +206,8 @@ async function main() {
         { "@type": "ItemList", name: h1, itemListElement: jobs.filter((j) => j.source !== "adzuna").slice(0, 20).map((j, k) => ({ "@type": "ListItem", position: k + 1, url: `${SITE}/oferta/${j.id}`, name: j.title })) },
       ],
     };
-    const empty = online && Array.isArray(results[i]) && n === 0;
+    // menos de 5 ofertas: la página existe para quien llega, pero no se indexa (contenido escaso)
+    const empty = online && Array.isArray(results[i]) && n < 5;
     await write(`${base}${p.s}`, page(tpl, { lang: p.l, title, desc, path: `${base}${p.s}`, alt: altFor(p.l, p.s), image: ogFiles.has(`${es ? "empleo" : "jobs"}-${p.s}.png`) ? `${SITE}/og/${es ? "empleo" : "jobs"}-${p.s}.png` : undefined, ld, body, noindex: empty }));
     if (!empty) add(`${base}${p.s}`, TODAY, altFor(p.l, p.s));
   }

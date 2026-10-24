@@ -409,7 +409,7 @@ function JobSearchPageInner({ lang, slug }: { lang: Lang; slug: string }) {
       pathFor(lang, slug),
       lang,
       { "@context": "https://schema.org", "@graph": [crumbs, list, ...(faqLd ? [faqLd] : [])] },
-      { alt: altFor(lang, slug), noindex: n === 0, image: SEO_PAGES.some((p) => p.s === slug && p.l === lang && p.og) ? `${SITE}/og/${es ? "empleo" : "jobs"}-${slug}.png` : undefined },
+      { alt: altFor(lang, slug), noindex: n < 5, image: SEO_PAGES.some((p) => p.s === slug && p.l === lang && p.og) ? `${SITE}/og/${es ? "empleo" : "jobs"}-${slug}.png` : undefined },
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jobs]);
