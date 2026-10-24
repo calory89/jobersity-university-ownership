@@ -53,7 +53,7 @@ function toText(v: unknown): string {
   if (v == null) return "";
   if (typeof v === "string" || typeof v === "number") return String(v);
   if (Array.isArray(v)) return v.map((x) => `• ${toText(x)}`).join("\n");
-  if (typeof v === "object") return Object.values(v as Record<string, unknown>).map(toText).filter(Boolean).join(" — ");
+  if (typeof v === "object") return Object.values(v as Record<string, unknown>).map(toText).filter(Boolean).join(" · ");
   return "";
 }
 

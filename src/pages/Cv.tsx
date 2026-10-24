@@ -78,7 +78,7 @@ export default function Cv() {
             {c.experience.map((e, i) => (
               <div key={i} className="mb-2.5" style={{ breakInside: "avoid" }}>
                 <div className="flex items-baseline justify-between gap-3">
-                  <p className="font-bold" style={{ color: "#111" }}>{e.title}{e.company ? <span className="font-semibold text-gray-700"> — {e.company}</span> : null}</p>
+                  <p className="font-bold" style={{ color: "#111" }}>{e.title}{e.company ? <span className="font-semibold text-gray-700">, {e.company}</span> : null}</p>
                   <p className="shrink-0 text-[8.8pt] text-gray-500">{[e.start, e.end || (e.start ? t.now : null)].filter(Boolean).join(" – ")}</p>
                 </div>
                 {e.location && <p className="text-[8.6pt] text-gray-500">{e.location}</p>}
@@ -102,7 +102,7 @@ export default function Cv() {
           <section>
             <H>{t.edu}</H>
             {c.education.map((e, i) => (
-              <p key={i}><b>{e.degree}</b>{e.school ? ` — ${e.school}` : ""}{e.year ? ` · ${e.year}` : ""}</p>
+              <p key={i}><b>{e.degree}</b>{e.school ? `, ${e.school}` : ""}{e.year ? ` · ${e.year}` : ""}</p>
             ))}
           </section>
         )}

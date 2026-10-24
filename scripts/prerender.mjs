@@ -106,7 +106,8 @@ async function main() {
   const tplPath = path.join(DIST, "index.html");
   const tpl = await fs.readFile(tplPath, "utf8");
   const { T } = await loadTs("src/lib/i18n.ts");
-  const { SEO_PAGES } = await loadTs("src/lib/seo-pages.ts");
+  const { SEO_PAGES, OLD_SLUGS, altFor } = await loadTs("src/lib/seo-pages.ts");
+  const { rankJobs } = await loadTs("src/lib/clean.ts");
   const { CONFIG } = await loadTs("src/config.ts");
   const jb = await fs.readFile(path.join(ROOT, "src/lib/jb.ts"), "utf8");
   rpc.cfg = { SB_URL: jb.match(/SB_URL = "([^"]+)"/)[1], SB_ANON: jb.match(/"(eyJ[^"]+)"/)[1] };
@@ -142,14 +143,14 @@ async function main() {
   }
 
   // ---- páginas de empleo: datos reales de hoy ----
-  const results = await pool(SEO_PAGES, 6, (p) => rpc("jb_search_jobs", { p_q: p.q, p_where: p.w, p_limit: 30 }));
+  const results = await pool(SEO_PAGES, 6, (p) => rpc("jb_search_jobs", { p_q: p.q, p_where: p.w, p_limit: 60 }));
   const online = results.some((r) => Array.isArray(r) && r.length);
   const offerIds = new Map();
   const year = new Date().getFullYear();
   for (const [i, p] of SEO_PAGES.entries()) {
     const es = p.l === "es";
     const base = es ? "/empleo/" : "/jobs/";
-    const jobs = (Array.isArray(results[i]) ? results[i] : []).filter((j) => !j.posted_at || Date.now() - new Date(j.posted_at).getTime() < 45 * 86400000);
+    const jobs = rankJobs((Array.isArray(results[i]) ? results[i] : []).filter((j) => !j.posted_at || Date.now() - new Date(j.posted_at).getTime() < 45 * 86400000), p.q).main.slice(0, 40);
     const where = p.city ? (es ? ` en ${p.city}` : ` in ${p.city}`) : "";
     const h1 = p.city ? (es ? `Empleo de ${p.role} en ${p.city}` : `${p.role} jobs in ${p.city}`) : es ? `Ofertas de empleo de ${p.role}` : `${p.role} jobs`;
     const n = jobs.length;
@@ -164,7 +165,7 @@ async function main() {
         const meta = [j.company, j.location, j.remote ? (es ? "Remoto" : "Remote") : "", j.salary].filter(Boolean).map(esc).join(" · ");
         const linkable = j.source !== "adzuna";
         if (linkable) offerIds.set(j.id, j.posted_at ? j.posted_at.slice(0, 10) : TODAY);
-        return `<li>${linkable ? `<a href="/oferta/${j.id}">${esc(j.title)}</a>` : esc(j.title)} — ${meta}</li>`;
+        return `<li>${linkable ? `<a href="/oferta/${j.id}">${esc(j.title)}</a>` : esc(j.title)} · ${meta}</li>`;
       })
       .join("");
     const related = SEO_PAGES.filter((x) => x.l === p.l && x.s !== p.s && (x.q === p.q || (p.w && x.w === p.w))).map((x) => `<a href="${base}${x.s}" style="margin-right:10px">${esc(x.city ? `${x.role} · ${x.city}` : x.role)}</a>`).join("");
@@ -185,8 +186,8 @@ async function main() {
       ],
     };
     const empty = online && n === 0;
-    await write(`${base}${p.s}`, page(tpl, { lang: p.l, title, desc, path: `${base}${p.s}`, alt: { [p.l]: `${base}${p.s}` }, image: `${SITE}/og/${es ? "empleo" : "jobs"}-${p.s}.png`, ld, body, noindex: empty }));
-    if (!empty) add(`${base}${p.s}`, TODAY);
+    await write(`${base}${p.s}`, page(tpl, { lang: p.l, title, desc, path: `${base}${p.s}`, alt: altFor(p.l, p.s), image: `${SITE}/og/${es ? "empleo" : "jobs"}-${p.s}.png`, ld, body, noindex: empty }));
+    if (!empty) add(`${base}${p.s}`, TODAY, altFor(p.l, p.s));
   }
 
   // ---- índices de empleo ----
@@ -235,15 +236,15 @@ async function main() {
   // ---- sitemap ----
   const xhtml = (alt) => (alt ? Object.entries(alt).map(([hl, p]) => `<xhtml:link rel="alternate" hreflang="${hl}" href="${SITE}${p}"/>`).join("") : "");
   const offers = [...offerIds.entries()].map(([id, d]) => [`/oferta/${id}`, d]);
-  const xml = [
-    '<?xml version="1.0" encoding="UTF-8"?>',
-    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">',
-    ...urls.map(([p, lm, alt]) => `  <url><loc>${SITE}${p}</loc><lastmod>${lm}</lastmod>${xhtml(alt)}</url>`),
-    ...offers.map(([p, lm]) => `  <url><loc>${SITE}${p}</loc><lastmod>${lm}</lastmod></url>`),
-    "</urlset>",
-    "",
-  ].join("\n");
-  await fs.writeFile(path.join(DIST, "sitemap.xml"), xml);
+  const head = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">'];
+  await fs.writeFile(path.join(DIST, "sitemap-pages.xml"), [...head, ...urls.map(([p, lm, alt]) => `  <url><loc>${SITE}${p}</loc><lastmod>${lm}</lastmod>${xhtml(alt)}</url>`), "</urlset>", ""].join("\n"));
+  await fs.writeFile(path.join(DIST, "sitemap-offers.xml"), [...head, ...offers.map(([p, lm]) => `  <url><loc>${SITE}${p}</loc><lastmod>${lm}</lastmod></url>`), "</urlset>", ""].join("\n"));
+  await fs.writeFile(
+    path.join(DIST, "sitemap.xml"),
+    ['<?xml version="1.0" encoding="UTF-8"?>', '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">', `  <sitemap><loc>${SITE}/sitemap-pages.xml</loc><lastmod>${TODAY}</lastmod></sitemap>`, `  <sitemap><loc>${SITE}/sitemap-offers.xml</loc><lastmod>${TODAY}</lastmod></sitemap>`, "</sitemapindex>", ""].join("\n"),
+  );
+  // redirecciones 301 de URLs antiguas (las aplica el Worker de Cloudflare)
+  await fs.writeFile(path.join(DIST, "redirects.json"), JSON.stringify(Object.fromEntries(Object.entries(OLD_SLUGS).map(([a, b]) => [`/empleo/${a}`, `/empleo/${b}`]))));
   await fs.rm(path.join(ROOT, "node_modules", ".prerender"), { recursive: true, force: true });
   console.log(`prerender: ${urls.length} páginas, ${offers.length} ofertas en el sitemap${online ? "" : " (sin conexión a la base de datos: páginas sin listado)"}`);
 }

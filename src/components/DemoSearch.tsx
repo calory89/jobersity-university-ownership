@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { searchJobs, PubJob, track, slugify, sourceInfo } from "@/lib/jb";
+import { rankJobs } from "@/lib/clean";
 import type { Lang } from "@/lib/i18n";
 
 const RED = "#E8192C";
@@ -26,7 +27,9 @@ export function JobRow({ j, lang }: { j: PubJob; lang: Lang }) {
     <>
       <div className="flex items-start justify-between gap-3">
         <b className="min-w-0 text-[15px] leading-snug">{j.title}</b>
-        <span className="whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-bold" style={{ background: SOFT, color: RED }} title={lang === "es" ? "Relevancia para esta búsqueda" : "Relevance to this search"}>{j.score}%</span>
+        {j.posted_at && Date.now() - new Date(j.posted_at).getTime() < 2 * 86400000 && (
+          <span className="whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-bold" style={{ background: SOFT, color: RED }}>{lang === "es" ? "Nueva" : "New"}</span>
+        )}
       </div>
       <p className="mt-0.5 text-sm" style={{ color: MUTED }}>
         {[j.company, j.location, j.remote ? (lang === "es" ? "Remoto" : "Remote") : "", ago(j.posted_at, lang)].filter(Boolean).join(" · ")}
@@ -58,7 +61,9 @@ export default function DemoSearch({ lang, defaultWhere, onStart }: { lang: Lang
     if (r.length < 2) return;
     setQ(r);
     setBusy(true);
-    const out = await searchJobs(r, where, 6);
+    const got = await searchJobs(r, where, 20);
+    const ranked = rankJobs(got, r);
+    const out = [...ranked.main, ...ranked.related].slice(0, 6);
     setRes(out);
     setLast({ q: r, where });
     setBusy(false);

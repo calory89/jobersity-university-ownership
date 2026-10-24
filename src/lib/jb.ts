@@ -1,4 +1,5 @@
 import { forward } from "@/lib/analytics";
+import { cleanJob } from "@/lib/clean";
 
 // Jobersity — capa mínima contra Lovable Cloud (Supabase) sin dependencias.
 // La clave anon es pública por diseño: solo puede llamar a jb_save_lead / jb_count
@@ -255,12 +256,13 @@ async function call<T>(fn: string, body: Record<string, unknown>): Promise<T | n
 
 // Ofertas reales para un puesto y un sitio (sin registro)
 export async function searchJobs(q: string, where: string, limit = 8): Promise<PubJob[]> {
-  return (await call<PubJob[]>("jb_search_jobs", { p_q: q, p_where: where, p_limit: limit })) || [];
+  return ((await call<PubJob[]>("jb_search_jobs", { p_q: q, p_where: where, p_limit: limit })) || []).map((j) => cleanJob(j));
 }
 
 export type JobDetail = { id: number; title: string; company: string; location: string; remote: boolean; posted_at: string | null; salary: string | null; job_type: string | null; category: string | null; lang: string | null; url: string; source: string; description: string };
 export async function jobPublic(id: number): Promise<JobDetail | null> {
-  return call<JobDetail>("jb_job_public", { p_id: id });
+  const j = await call<JobDetail>("jb_job_public", { p_id: id });
+  return j && j.id ? cleanJob(j) : j;
 }
 
 export type AiKind = "prep" | "negotiate" | "linkedin" | "followup" | "tailor" | "score" | "answer";

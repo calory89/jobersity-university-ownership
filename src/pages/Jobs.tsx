@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { searchJobs, jobPublic, PubJob, JobDetail, track, slugify, saveLeadSafe, utm, sourceInfo } from "@/lib/jb";
 import { SEO_PAGES, SeoPage } from "@/lib/seo-pages";
 import { JobRow, ago } from "@/components/DemoSearch";
 import { Shell, CopyText, RED, INK, MUTED, LINE } from "@/components/Site";
 import { setMeta, SITE } from "@/lib/seo";
+import { rankJobs, offerSnippet } from "@/lib/clean";
+import { altFor, OLD_SLUGS } from "@/lib/seo-pages";
 import { CONFIG } from "@/config";
 import type { Lang } from "@/lib/i18n";
 
@@ -221,6 +223,11 @@ type Filter = "all" | "remote" | "salary" | "week";
 // /empleo/:slug y /jobs/:slug: ofertas de un puesto en una ciudad
 export function JobSearchPage({ lang }: { lang: Lang }) {
   const { slug = "" } = useParams();
+  if (lang === "es" && OLD_SLUGS[slug]) return <Navigate to={pathFor(lang, OLD_SLUGS[slug])} replace />;
+  return <JobSearchPageInner lang={lang} slug={slug} />;
+}
+
+function JobSearchPageInner({ lang, slug }: { lang: Lang; slug: string }) {
   const es = lang === "es";
   const page = useMemo(() => parseSlug(slug, lang), [slug, lang]);
   const [jobs, setJobs] = useState<PubJob[] | null>(null);
@@ -233,12 +240,14 @@ export function JobSearchPage({ lang }: { lang: Lang }) {
   useEffect(() => {
     setJobs(null);
     setFilter("all");
-    searchJobs(page.q, page.w, 30).then(setJobs);
+    searchJobs(page.q, page.w, 60).then(setJobs);
     track("view_seo", { page: slug.slice(0, 80) });
   }, [page.q, page.w, slug]);
 
   // ofertas recientes primero; las de más de 30 días se marcan
-  const fresh = useMemo(() => (jobs || []).filter((j) => !j.posted_at || Date.now() - new Date(j.posted_at).getTime() < 45 * 86400000), [jobs]);
+  const ranked = useMemo(() => rankJobs((jobs || []).filter((j) => !j.posted_at || Date.now() - new Date(j.posted_at).getTime() < 45 * 86400000), page.q), [jobs, page.q]);
+  const fresh = ranked.main;
+  const related = ranked.related.slice(0, 8);
   const sal = useMemo(() => (jobs ? salaryRange(jobs, lang) : null), [jobs, lang]);
   const companies = useMemo(() => (jobs ? topCompanies(jobs) : []), [jobs]);
   const remoteShare = jobs && jobs.length ? Math.round((jobs.filter((j) => j.remote).length / jobs.length) * 100) : 0;
@@ -294,7 +303,7 @@ export function JobSearchPage({ lang }: { lang: Lang }) {
       pathFor(lang, slug),
       lang,
       { "@context": "https://schema.org", "@graph": [crumbs, list, ...(faqLd ? [faqLd] : [])] },
-      { noindex: n === 0, image: SEO_PAGES.some((p) => p.s === slug && p.l === lang) ? `${SITE}/og/${es ? "empleo" : "jobs"}-${slug}.png` : undefined },
+      { alt: altFor(lang, slug), noindex: n === 0, image: SEO_PAGES.some((p) => p.s === slug && p.l === lang) ? `${SITE}/og/${es ? "empleo" : "jobs"}-${slug}.png` : undefined },
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jobs]);
@@ -314,8 +323,8 @@ export function JobSearchPage({ lang }: { lang: Lang }) {
         {jobs === null
           ? es ? "Buscando ofertas…" : "Finding jobs…"
           : es
-            ? `${fresh.length} ofertas publicadas en las últimas semanas, ordenadas por encaje y fecha.${remoteShare ? ` El ${remoteShare} % permite trabajar en remoto.` : ""}${companies.length ? ` Empresas que más contratan: ${companies.join(", ")}.` : ""}`
-            : `${fresh.length} jobs posted in recent weeks, sorted by fit and date.${remoteShare ? ` ${remoteShare}% allow remote work.` : ""}${companies.length ? ` Hiring the most: ${companies.join(", ")}.` : ""}`}
+            ? `${fresh.length} ofertas publicadas en las últimas semanas, las más recientes primero.${remoteShare ? ` El ${remoteShare} % permite trabajar en remoto.` : ""}${companies.length ? ` Empresas que más contratan: ${companies.join(", ")}.` : ""}`
+            : `${fresh.length} jobs posted in recent weeks, newest first.${remoteShare ? ` ${remoteShare}% allow remote work.` : ""}${companies.length ? ` Hiring the most: ${companies.join(", ")}.` : ""}`}
       </p>
       <p className="mt-1 text-xs" style={{ color: MUTED }}>{es ? `Actualizado el ${today}` : `Updated ${today}`}</p>
       {sal && (
@@ -338,7 +347,7 @@ export function JobSearchPage({ lang }: { lang: Lang }) {
       )}
       <div className="mt-3 space-y-2" aria-live="polite">
         {jobs === null && [0, 1, 2, 3].map((i) => <div key={i} className="h-[74px] animate-pulse rounded-xl" style={{ background: "#F3F4F6" }} />)}
-        {shown.map((j) => <JobRow key={j.id} j={j} lang={lang} />)}
+        {shown.slice(0, 40).map((j) => <JobRow key={j.id} j={j} lang={lang} />)}
         {jobs !== null && !shown.length && (
           <p className="rounded-xl border p-4 text-sm" style={{ borderColor: LINE, color: MUTED }}>
             {fresh.length
@@ -347,6 +356,13 @@ export function JobSearchPage({ lang }: { lang: Lang }) {
           </p>
         )}
       </div>
+      {related.length > 0 && filter === "all" && (
+        <section className="mt-8">
+          <h2 className="text-lg font-extrabold">{es ? "Otras ofertas que pueden interesarte" : "Other jobs you might like"}</h2>
+          <p className="mt-1 text-sm" style={{ color: MUTED }}>{es ? `Aparecen al buscar «${page.role}»${page.city ? ` en ${page.city}` : ""}, pero el puesto no es exactamente ese.` : `They come up when searching “${page.role}”${page.city ? ` in ${page.city}` : ""}, but the role isn't exactly that.`}</p>
+          <div className="mt-3 space-y-2">{related.map((j) => <JobRow key={j.id} j={j} lang={lang} />)}</div>
+        </section>
+      )}
       <AlertForm lang={lang} role={page.role} where={page.w} />
 
       {faq.length > 0 && (
@@ -448,10 +464,13 @@ export function JobDetailPage() {
   const { id = "" } = useParams();
   const [job, setJob] = useState<JobDetail | null | undefined>(undefined);
   const [similar, setSimilar] = useState<PubJob[]>([]);
-  const lang: Lang = job?.lang === "es" ? "es" : job?.lang === "en" ? "en" : (() => {
+  // La interfaz va en el idioma del visitante (el que eligió en la web o el de su navegador), no en el de la oferta
+  const lang: Lang = (() => {
     try {
       const s = localStorage.getItem("jb_lang");
       if (s === "es" || s === "en") return s;
+      if (/\/(es|empleo|empleos)(\/|$)/.test(new URL(document.referrer || "x:").pathname)) return "es";
+      if (/\/(en|jobs)(\/|$)/.test(new URL(document.referrer || "x:").pathname)) return "en";
       return navigator.language?.toLowerCase().startsWith("es") ? "es" : "en";
     } catch {
       return "es";
@@ -505,7 +524,7 @@ export function JobDetailPage() {
     const old = Date.now() - posted.getTime() > 60 * 86400000;
     setMeta(
       `${job.title} · ${job.company}${job.location ? ` · ${job.location}` : ""} | Jobersity`,
-      desc.slice(0, 160) || job.title,
+      [`${job.title} ${es ? "en" : "at"} ${job.company}${job.location ? ` (${job.location})` : ""}.`, offerSnippet(desc, 110)].filter(Boolean).join(" ") || job.title,
       `/oferta/${job.id}`,
       lang,
       old ? undefined : ld,

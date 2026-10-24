@@ -527,10 +527,10 @@ export default function Index({ forced }: { forced?: Lang }) {
 
             <div aria-live="polite">
               {step === "start" && (
-                <div className="jb-in">
+                <div>
                   <h2 className="text-[26px] font-extrabold leading-tight">{lang === "es" ? "Sube tu CV o pega tu LinkedIn" : "Upload your CV or paste your LinkedIn"}</h2>
                   <p className="mt-1.5 text-[15px]" style={{ color: MUTED }}>
-                    {lang === "es" ? "Y te buscamos trabajo y entrevistas mientras duermes." : "We'll find you jobs and interviews while you sleep."}
+                    {lang === "es" ? "Tu agente lo lee en segundos y te propone las ofertas que encajan contigo." : "Your agent reads it in seconds and suggests the jobs that fit you."}
                   </p>
                   <button
                     type="button"
