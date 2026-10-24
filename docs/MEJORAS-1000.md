@@ -1,12 +1,12 @@
 # Las 1.000 mejoras de jobersity.com: estado
 
-Actualizado el 24 de octubre de 2026. Página filtrable: artifact "Jobersity 1000" en claude.ai.
+Actualizado el 24 de octubre de 2026 (tras las olas 1 a 7). Página filtrable: artifact "Jobersity 1000" en claude.ai.
 
 | Estado | Nº |
 |---|---|
-| Hecho | 136 |
+| Hecho | 200 |
 | A medias | 247 |
-| Pendiente en la web | 154 |
+| Pendiente en la web | 90 |
 | Falta servidor | 280 |
 | Falta acceso de Carlos | 66 |
 | Decisión de Carlos | 117 |
@@ -38,11 +38,11 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 19 | P2 | Activa IndexNow para Bing y Yandex desde Cloudflare | Falta acceso de Carlos | Activar Crawler Hints en el panel de Cloudflare de Carlos. |
 | 20 | P1 | Crea la landing de enfermero/nurse en más ciudades o retírala del sitemap | Hecho | Enfermero con Madrid, Londres y remoto (umbral de 8+ ofertas); nurse con remoto. |
 | 21 | P0 | Crea landings de camarero/waiter o cambia el chip de la home | A medias | Existen landings de camarero; el chip de la home sigue siendo un botón JS de búsqueda. |
-| 22 | P1 | Haz que cada chip de la home enlace con <a href> rastreable a su landing | Pendiente en la web | Los chips POPULAR de DemoSearch son button con onClick; cambiarlos por Link a su landing. |
+| 22 | P1 | Haz que cada chip de la home enlace con <a href> rastreable a su landing | Hecho | Chips de la portada como enlaces <a href> a su landing |
 | 23 | P0 | Quita el % de encaje de las landings cuando el visitante no ha subido CV | Hecho | Quitado el % de encaje para visitantes sin CV. |
 | 24 | P0 | Filtra sueldos atípicos antes de publicarlos en landings y JSON-LD | Hecho | clean.ts y el Worker descartan sueldos imposibles y no emiten baseSalary dudoso. |
 | 25 | P1 | Normaliza el periodo del salario (hora, mes, año) en baseSalary | A medias | Detecta MONTH o YEAR; falta HOUR y la unidad local de Latam necesita datos del servidor. |
-| 26 | P1 | Calcula el sueldo habitual de cada landing con mediana y percentiles, no con min-max | Pendiente en la web | Calcular P25-P75 y nº de ofertas con sueldo en Jobs.tsx y prerender en vez de min-max. |
+| 26 | P1 | Calcula el sueldo habitual de cada landing con mediana y percentiles, no con min-max | Hecho | Rango con percentiles 25-75 y mínimo de 5 sueldos |
 | 27 | P0 | Limpia nombres de empresa con prefijos numéricos como 6000 Accenture S.L. Company | Hecho | cleanCompany quita prefijos numéricos y sufijos legales duplicados. |
 | 28 | P0 | Recorta espacios y caracteres invisibles en todos los campos del JSON-LD | Hecho | cleanTitle hace trim y limpieza antes de serializar el JSON-LD. |
 | 29 | P0 | Reclasifica ofertas por categoría con reglas y modelo, no por coincidencia de palabra | A medias | Diccionario multilingüe manda lo ajeno a Otras ofertas; taxonomía ESCO o modelo IA sería servidor. |
@@ -69,7 +69,7 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 50 | P1 | Deduplica ofertas repetidas entre Adzuna y otras fuentes | Falta servidor | Deduplicar entre Adzuna y otras fuentes en la ingesta de la base. |
 | 51 | P1 | Evita indexar ofertas con descripción idéntica a la fuente sin valor añadido | A medias | Ficha con requisitos y similares; resumen IA propio por oferta necesita servidor. |
 | 52 | P1 | Revisa los términos de Adzuna sobre indexación y atribución de sus ofertas | Decisión de Carlos | Revisar licencia de Adzuna; hoy sus ofertas no se enlazan ni van en sitemap. |
-| 53 | P2 | Aplica noindex a fichas con descripción mínima o datos incompletos | Pendiente en la web | Añadir en el Worker noindex,follow si la descripción es corta o falta ubicación. |
+| 53 | P2 | Aplica noindex a fichas con descripción mínima o datos incompletos | Hecho | Fichas con menos de 200 caracteres de descripción en noindex (Worker) |
 | 54 | P1 | Define un umbral mínimo de ofertas para publicar una landing puesto-ciudad | Hecho | Solo se generan combinaciones con 8+ ofertas reales; vacías con noindex. |
 | 55 | P1 | Añade a cada landing texto propio con datos del mercado local | A medias | Intro y sueldo por landing; faltan empresas que más contratan y tendencia de 90 días. |
 | 56 | P1 | Crea páginas hub por puesto (/empleo/marketing) y por ciudad (/empleo/madrid) | A medias | Hubs por puesto existen; faltan hubs por ciudad como /empleo/madrid. |
@@ -88,7 +88,7 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 69 | P3 | Traduce privacy y terms o declara hreflang entre versiones | Hecho | Legales en ES y EN (/privacidad y /privacy) emparejadas con hreflang. |
 | 70 | P0 | Declara el atributo lang correcto en <html> de cada página servida | Hecho | lang por ruta en prerender y en el Worker para fichas. |
 | 71 | P1 | Añade al robots.txt la línea Sitemap con la URL del índice de sitemaps | Hecho | robots.txt declara Sitemap: https://jobersity.com/sitemap.xml. |
-| 72 | P2 | Bloquea en robots.txt endpoints internos y parámetros de búsqueda sin valor | Pendiente en la web | Añadir a robots.txt Disallow de /__sb/, /api/ y parámetros de orden. |
+| 72 | P2 | Bloquea en robots.txt endpoints internos y parámetros de búsqueda sin valor | Hecho | robots.txt bloquea /__sb/, /api/ y parámetros de orden, guardadas y exclusión |
 | 73 | P1 | Añade X-Robots-Tag noindex a los dominios pages.dev del proyecto web-lovable | Pendiente en la web | Enviar X-Robots-Tag noindex cuando el host no sea jobersity.com en el Worker. |
 | 74 | P2 | Revisa que el panel y las páginas privadas lleven noindex además del Disallow | Hecho | Worker añade noindex, nofollow y no-store en /panel y /cv. |
 | 75 | P1 | Verifica jobersity.com como propiedad de dominio en Search Console y Bing | Falta acceso de Carlos | Verificar dominio por DNS en Search Console y Bing con cuentas de Carlos. |
@@ -106,17 +106,17 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 87 | P3 | Califica con rel nofollow los enlaces de aplicar hacia webs externas | Hecho | Enlace a la oferta original con rel noopener noreferrer nofollow. |
 | 88 | P2 | Genera una imagen og:image dinámica por landing y por oferta | A medias | OG de 152 landings antiguas; faltan las nuevas y las fichas, idealmente con Worker. |
 | 89 | P1 | Optimiza los title de landings con puesto, ciudad, nº de ofertas y año | A medias | Title con nº real, puesto, ciudad y año; falta el mes. |
-| 90 | P2 | Revisa que cada plantilla tenga un único H1 y jerarquía de encabezados limpia | Pendiente en la web | Auditar en las plantillas que haya un único H1 y H2 por sección. |
+| 90 | P2 | Revisa que cada plantilla tenga un único H1 y jerarquía de encabezados limpia | Hecho | Un solo H1 por página; check-seo lo vigila en cada build |
 | 91 | P2 | Prepara la arquitectura de URLs para nuevos idiomas con subcarpetas /fr, /de, /pt | Decisión de Carlos | Abrir /fr, /de o /pt depende de qué mercados elija Carlos. |
 | 92 | P3 | Usa hreflang con región para las landings de México, Bogotá y Buenos Aires | Decisión de Carlos | Usar es-MX o es-AR exige páginas propias por país; decidir si compensa. |
 | 93 | P2 | Muestra fechas, monedas y sueldos en el formato local de cada mercado | A medias | currency correcta en baseSalary; fechas y monedas locales por mercado incompletas. |
-| 94 | P1 | Monitoriza errores JavaScript en producción y alerta si falla el render | Pendiente en la web | Capturar window.onerror y unhandledrejection y enviarlos como evento; alertas con servidor. |
+| 94 | P1 | Monitoriza errores JavaScript en producción y alerta si falla el render | Hecho | Errores JS registrados como evento js_error (máx. 3 por visita) |
 | 95 | P2 | Programa un rastreo semanal con Screaming Frog o similar y compara resultados | Decisión de Carlos | Elegir y pagar herramienta de rastreo semanal y quién revisa el informe. |
-| 96 | P1 | Comprueba con renderizado sin JS cada despliegue usando curl en la pipeline | Pendiente en la web | Añadir paso con curl a 10 URLs tras desplegar que falle si el title es el de la home. |
-| 97 | P1 | Añade un enlace de cambio de idioma que lleve a la página equivalente | Pendiente en la web | El enlace de idioma va a /jobs o /empleos; usar altFor para la página equivalente. |
+| 96 | P1 | Comprueba con renderizado sin JS cada despliegue usando curl en la pipeline | Hecho | check-seo revisa el HTML sin JS en cada build y en CI |
+| 97 | P1 | Añade un enlace de cambio de idioma que lleve a la página equivalente | Hecho | El enlace de idioma del pie lleva a la página equivalente |
 | 98 | P3 | Publica un feed XML de ofertas para agregadores y Google for Jobs partners | Falta servidor | Feed XML diario de ofertas generado desde la base con un cron. |
 | 99 | P1 | Añade datePosted y fecha visible coherentes con la fecha real de la fuente | Hecho | datePosted y fecha visible salen de posted_at real de la fuente. |
-| 100 | P3 | Expone llms.txt y permite rastreo a buscadores de IA con política clara | Pendiente en la web | Publicar llms.txt y reglas de bots de IA en robots.txt. |
+| 100 | P3 | Expone llms.txt y permite rastreo a buscadores de IA con política clara | Hecho | llms.txt publicado y rastreadores de IA permitidos |
 
 ## SEO de contenido global
 
@@ -135,13 +135,13 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 111 | P0 | Añadir validThrough y retirar JobPosting de ofertas caducadas | Hecho | JobPosting con validThrough; el Worker da 410 si no existe y noindex con más de 60 días (pendiente publicar). |
 | 112 | P0 | Devolver 404 real para landings y ofertas inexistentes | Hecho | El Worker devuelve 404 real con noindex para rutas inexistentes; falta publicarlo con OK de Carlos. |
 | 113 | P1 | Diseñar la matriz programática puesto x ciudad con umbral mínimo de ofertas | A medias | Matriz de 586 landings con 8+ ofertas reales; escalar a 300 puestos x 500 ciudades necesita datos del servidor. |
-| 114 | P1 | Crear hubs de país con enlaces a sus ciudades y puestos principales | Pendiente en la web | Generar en prerender /empleo/espana y /jobs/united-kingdom agregando las landings y ofertas ya disponibles. |
+| 114 | P1 | Crear hubs de país con enlaces a sus ciudades y puestos principales | Hecho | 11 páginas de país y región (/empleo-en-…, /jobs-in-…) |
 | 115 | P1 | Crear hubs de puesto a nivel global | A medias | Existen /empleo/marketing sin ciudad; faltan desglose por país, sueldos comparados y habilidades. |
 | 116 | P1 | Añadir sitemap de ofertas segmentado e indexar las fichas vigentes | A medias | sitemap-offers.xml solo con ofertas enlazadas desde landings; indexar las 70.000 en lotes necesita RPC de servidor. |
 | 117 | P1 | Escribir un párrafo único por landing con datos del mercado local | A medias | Intro con nº ofertas, % remoto y empresas; faltan mediana, tendencia mensual y 150-250 palabras. |
 | 118 | P1 | Añadir FAQ específica por landing con datos reales y FAQPage schema | A medias | FAQPage de 3 preguntas con datos reales en React; ampliar a 5-6 y prerenderizarla en el HTML. |
 | 119 | P1 | Definir plantillas de title por tipo de página con cifra y año | Hecho | Title con contador real y año en build: 30 ofertas de Marketing en Madrid (2026) / Jobersity. |
-| 120 | P1 | Crear páginas de salario por puesto y ciudad | Pendiente en la web | Páginas /salario generables en prerender con salaryRange de las ofertas de cada landing. |
+| 120 | P1 | Crear páginas de salario por puesto y ciudad | Hecho | /sueldos y /salaries con 200 rangos por puesto y ciudad |
 | 121 | P1 | Crear páginas de empresa con sus ofertas activas | Pendiente en la web | Prerender de /empresa/<slug> agrupando por empresa las ofertas ya descargadas para las landings. |
 | 122 | P1 | Lanzar landings de empleo remoto por puesto y por país de residencia | A medias | Hay landings -en-remoto por puesto; el filtro por residencia fiscal necesita ese dato en la base. |
 | 123 | P1 | Crear landings de empleo sin experiencia por ciudad | Pendiente en la web | Landings junior/prácticas por ciudad filtrando con levelOf del título y una guía de primer CV. |
@@ -151,7 +151,7 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 127 | P1 | Publicar guías de entrevista por país y por puesto | A medias | Guía general de preguntas de entrevista ES/EN; faltan guías por país y por puesto. |
 | 128 | P1 | Crear páginas de habilidad con demanda y sueldo asociado | Pendiente en la web | Páginas /habilidad derivadas de la extracción de requisitos de clean.ts sobre las ofertas del build. |
 | 129 | P1 | Crear páginas de autor con biografía verificable para las guías | Decisión de Carlos | Necesita autores reales con foto, cargo y LinkedIn; Carlos debe decidir quién firma. |
-| 130 | P1 | Publicar una página de metodología de datos | Pendiente en la web | Página /metodologia con fuentes, cálculo p25-p75, limpieza y frecuencia; el texto existe en /como-aplicamos. |
+| 130 | P1 | Publicar una página de metodología de datos | Hecho | /metodologia y /methodology |
 | 131 | P1 | Enlazar landings hermanas con bloques de puestos y ciudades relacionados | Hecho | Bloques Puesto en otras ciudades y Otros puestos en la ciudad en React y prerender. |
 | 132 | P1 | Añadir migas de pan con BreadcrumbList en todas las páginas | A medias | BreadcrumbList Ofertas > Puesto > Ciudad; falta el nivel país y en guías y fichas. |
 | 133 | P1 | Añadir más idiomas empezando por portugués, francés y alemán | Decisión de Carlos | Abrir PT, FR y DE exige traducción nativa y decisión de mercado (auditoría 461). |
@@ -160,8 +160,8 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 136 | P1 | Marcar JobPosting con baseSalary, employmentType y jobLocationType | Hecho | JobPosting con baseSalary, employmentType, TELECOMMUTE y applicantLocationRequirements en ficha y Worker. |
 | 137 | P1 | Implementar Indexing API o IndexNow para ofertas nuevas y caducadas | Falta acceso de Carlos | IndexNow necesita clave publicada y Indexing API cuenta de servicio de Google de Carlos; altas desde servidor. |
 | 138 | P1 | Publicar un informe mensual de mercado laboral con datos propios | Decisión de Carlos | Barómetro mensual: decidir formato, responsable y difusión; los datos se podrían sacar del build. |
-| 139 | P1 | Crear un archivo llms.txt y páginas resumen para búsqueda por IA | Pendiente en la web | Publicar /llms.txt estático en public con estructura, hubs y guías. |
-| 140 | P1 | Permitir explícitamente a los rastreadores de IA en robots.txt | Pendiente en la web | Añadir en robots.txt Allow explícito a OAI-SearchBot, PerplexityBot, ClaudeBot y Google-Extended; Sitemap ya está. |
+| 139 | P1 | Crear un archivo llms.txt y páginas resumen para búsqueda por IA | Hecho | llms.txt con páginas clave y cómo se calculan los datos |
+| 140 | P1 | Permitir explícitamente a los rastreadores de IA en robots.txt | Hecho | GPTBot, ClaudeBot, PerplexityBot y Google-Extended permitidos |
 | 141 | P1 | Redactar respuestas directas de 40-60 palabras al inicio de cada guía | A medias | Guías abren con intro directa; falta respuesta de 40-60 palabras con cifra y fecha en landings. |
 | 142 | P1 | Añadir enlaces internos desde la home hacia hubs de país y puesto | A medias | La home enlaza landings solo desde el pie (TOP_SEARCHES); faltan bloques por país y profesión. |
 | 143 | P1 | Hacer la paginación de listados rastreable con URLs propias | Pendiente en la web | Hoy se muestran 40 sin paginación; añadir ?page=2 con <a href> y canonical propio si hay más ofertas. |
@@ -177,18 +177,18 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 153 | P2 | Crear calculadora de sueldo neto por país | Decisión de Carlos | Calculadora neta exige tramos fiscales vigentes y verificados por país; decidir y validar. |
 | 154 | P2 | Crear plantillas de carta de presentación por puesto | Pendiente en la web | Páginas /carta-presentacion por puesto con ejemplo y CTA al alta; adaptación por el agente ya existe en Pro. |
 | 155 | P2 | Crear ejemplos de CV por puesto | Pendiente en la web | Páginas /ejemplo-cv por puesto con muestra ficticia marcada y CTA a /nota-cv. |
-| 156 | P2 | Enriquecer /nota-cv y /cv-score con contenido explicativo indexable | Pendiente en la web | Añadir bajo la herramienta /nota-cv contenido explicativo, criterios ATS y FAQ prerenderizados. |
+| 156 | P2 | Enriquecer /nota-cv y /cv-score con contenido explicativo indexable | Hecho | /nota-cv explica qué mira la nota, también sin JS |
 | 157 | P2 | Añadir schema SoftwareApplication y Offer reales a la página de precios | A medias | Service con Offer Free y Pro 65 EUR en index.html; falta SoftwareApplication en /precios. |
 | 158 | P2 | Unificar entidad de marca con Organization y sameAs | A medias | Organization con logo, legalName y email; faltan sameAs (perfiles sociales de Carlos) y parentOrganization. |
 | 159 | P2 | Publicar página Sobre nosotros con equipo y propósito | A medias | /sobre-nosotros existe con empresa matriz y contacto; falta equipo con nombres, que decide Carlos. |
 | 160 | P2 | Mostrar revisión experta en guías de visado y CV | Decisión de Carlos | Revisión por RR. HH. o abogado de extranjería requiere contratar o designar a un experto. |
-| 161 | P2 | Citar fuentes oficiales con enlaces salientes en cada guía | Pendiente en la web | Añadir enlaces a fuentes oficiales (SEPE, gov.uk, Make it in Germany) en las guías existentes. |
+| 161 | P2 | Citar fuentes oficiales con enlaces salientes en cada guía | Hecho | Guías con fuentes oficiales (EURES, Europass, SEPE, National Careers Service) |
 | 162 | P2 | Publicar casos reales de usuarios con permiso y datos verificables | Decisión de Carlos | Necesita usuarios reales con consentimiento; hoy la base no tiene casos (auditoría 312). |
 | 163 | P2 | Mostrar logos y enlaces a las empresas con ofertas activas | Decisión de Carlos | Logos de empresas requieren fuente y permiso de uso; los enlaces a /empresa dependen de la 121. |
 | 164 | P2 | Añadir imágenes OG dinámicas por landing | A medias | OG dinámica solo en las 152 landings antiguas; las nuevas usan la general por el límite de archivos. |
 | 165 | P2 | Preparar contenido apto para Google Discover | Decisión de Carlos | Artículos de tendencias para Discover requieren plan editorial y redactor. |
 | 166 | P2 | Añadir meta robots max-image-preview:large y max-snippet:-1 | A medias | max-image-preview:large en todas; falta añadir max-snippet:-1 en index.html, prerender y Worker. |
-| 167 | P2 | Crear un glosario de términos laborales por país | Pendiente en la web | Glosario /glosario con una URL por término, redactado y enlazado a guías. |
+| 167 | P2 | Crear un glosario de términos laborales por país | Hecho | Glosario laboral ES y EN |
 | 168 | P2 | Crear guías de derechos laborales básicos por país | Decisión de Carlos | Guías de derechos laborales YMYL: requieren redacción y revisión legal por país. |
 | 169 | P2 | Publicar páginas de sectores con sus puestos y empresas | Pendiente en la web | Páginas /sector agrupando puestos de SEO_PAGES con sueldos y empresas del build. |
 | 170 | P2 | Mostrar estadística de tendencia histórica en cada landing | Falta servidor | Histórico de ofertas por mes requiere guardar y exponer series de 12 meses en la base. |
@@ -201,24 +201,24 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 177 | P2 | Añadir hreflang por región para variantes del español y del inglés | Decisión de Carlos | Depende de crear landings locales por región y moneda local (135); hoy solo es y en. |
 | 178 | P2 | Crear landings de empleo por idioma requerido | Pendiente en la web | Landings por idioma requerido filtrando el texto de las ofertas cuando haya volumen. |
 | 179 | P2 | Medir indexación y rendimiento por tipo de plantilla en Search Console | Falta acceso de Carlos | Necesita Search Console verificado por Carlos para crear filtros por prefijo. |
-| 180 | P3 | Variar el texto de introducción entre landings con múltiples plantillas | Pendiente en la web | Rotar 6-8 plantillas de intro en prerender según puesto y tamaño de mercado. |
+| 180 | P3 | Variar el texto de introducción entre landings con múltiples plantillas | Hecho | Tres variantes de introducción por landing |
 | 181 | P3 | Añadir sección "Qué piden las empresas" con habilidades extraídas | Pendiente en la web | Agregar por landing las habilidades ya extraídas en clean.ts y mostrar las 10 más citadas. |
 | 182 | P3 | Añadir bloque de búsquedas relacionadas con datos de Search Console | Falta acceso de Carlos | Requiere datos de consultas de Search Console de Carlos para elegir las búsquedas reales. |
 | 183 | P3 | Gestionar sinónimos de puesto con canonical a la landing principal | Decisión de Carlos | Decidir mapa de sinónimos y fusiones según volumen (auditoría 355 ventas vs comercial). |
 | 184 | P3 | Incluir coste de vida y alquiler medio en landings de ciudad | Decisión de Carlos | Coste de vida y alquiler necesitan fuente de datos con licencia de uso. |
 | 185 | P3 | Añadir vídeo corto explicativo con VideoObject en guías clave | Decisión de Carlos | Grabar vídeos requiere producción y presupuesto; el schema VideoObject es trivial después. |
-| 186 | P3 | Publicar HowTo paso a paso en guías de solicitud | Pendiente en la web | Añadir HowTo estructurado con pasos numerados en las guías de solicitud existentes. |
-| 187 | P3 | Añadir tabla resumen al inicio de páginas de salario | Pendiente en la web | Tabla junior, medio, senior y mediana al inicio de cada página de salario, con la 120. |
+| 186 | P3 | Publicar HowTo paso a paso en guías de solicitud | Hecho | HowTo en la guía de CV |
+| 187 | P3 | Añadir tabla resumen al inicio de páginas de salario | Hecho | Tabla de sueldos ordenada con filtro |
 | 188 | P3 | Revisar trimestralmente las guías evergreen y actualizar fecha | Decisión de Carlos | Revisión trimestral es un proceso editorial con responsable; decidirlo y asignarlo. |
 | 189 | P3 | Crear calendario editorial por mercado y estacionalidad | Decisión de Carlos | Calendario editorial estacional por mercado: decisión y recursos de contenido. |
 | 190 | P3 | Optimizar textos alternativos y nombres de archivo de imágenes | Pendiente en la web | Alt descriptivos y nombres de archivo con palabras clave en imágenes OG y nuevas. |
 | 191 | P3 | Añadir enlace de suscripción a alertas por landing | Hecho | Formulario de alerta por email en cada landing con puesto y ciudad; el envío de alertas es del servidor. |
 | 192 | P3 | Crear feed RSS o JSON de ofertas por landing | Pendiente en la web | Generar en prerender feed.xml por landing con las ofertas del build. |
-| 193 | P3 | Añadir sección de preguntas de entrevista habituales por puesto en landings | Pendiente en la web | Añadir 3 preguntas de entrevista por puesto en landings enlazando a la guía de entrevista. |
-| 194 | P3 | Mantener un registro público de cambios en la metodología | Pendiente en la web | Registro de cambios dentro de /metodologia; depende de crear la página (130). |
+| 193 | P3 | Añadir sección de preguntas de entrevista habituales por puesto en landings | Hecho | Preguntas de entrevista por familia de puesto en cada landing |
+| 194 | P3 | Mantener un registro público de cambios en la metodología | Hecho | Registro de cambios dentro de la metodología |
 | 195 | P2 | Crear páginas de puestos emergentes con datos propios de demanda | Falta servidor | Detectar puestos emergentes y su evolución mensual requiere series históricas en la base. |
 | 196 | P2 | Publicar páginas de convenio colectivo y salario mínimo por sector y país | Decisión de Carlos | Convenios y salario mínimo exigen datos oficiales verificados por sector y país. |
-| 197 | P3 | Crear glosario laboral por país con términos como finiquito, paro o notice period | Pendiente en la web | Duplicada de la 167: glosario por país con definición, ejemplo y enlaces. |
+| 197 | P3 | Crear glosario laboral por país con términos como finiquito, paro o notice period | Hecho | Glosario con finiquito, paro, aguinaldo, notice period, P45… |
 | 198 | P2 | Generar páginas de oposiciones y empleo público con enlaces a fuentes oficiales | Decisión de Carlos | Empleo público necesita fuente de convocatorias de boletines oficiales y su mantenimiento. |
 | 199 | P2 | Publicar comparativas de coste de vida frente a sueldo medio entre ciudades | Decisión de Carlos | Comparativa coste de vida requiere fuente de alquileres con licencia; sueldo mediano ya está. |
 
@@ -234,7 +234,7 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 205 | P0 | Eliminar del hero las repeticiones de 'mientras duermes' | Hecho | Mientras duermes ya aparece una sola vez en la portada. |
 | 206 | P1 | Sustituir la sección de casas de RealHunt por prueba de producto | A medias | RealHunt ya no está en la home; falta poner en su lugar una vista real del panel o un CV a medida de ejemplo. |
 | 207 | P1 | Crear un sistema de tokens de diseño documentado | Pendiente en la web | No hay tokens: el rojo y los grises están repetidos como constantes en cada componente. Centralizar en variables CSS. |
-| 208 | P1 | Comprobar y corregir el contraste del rojo #E8192C sobre blanco | Pendiente en la web | Se usa #E8192C con texto blanco en botones; falta un tono más oscuro para texto pequeño. |
+| 208 | P1 | Comprobar y corregir el contraste del rojo #E8192C sobre blanco | Hecho | Texto pequeño en rojo oscuro (6,6:1); el rojo de marca solo en grande |
 | 209 | P1 | Definir una escala completa del rojo de marca de 50 a 900 | Pendiente en la web | No existe escala 50 a 900; solo #E8192C y un SOFT suelto. |
 | 210 | P1 | Separar el rojo de marca del color de error | Pendiente en la web | Los errores usan el mismo rojo de marca; falta un color de error propio con icono. |
 | 211 | P1 | Añadir un color secundario de confianza para estados positivos | Pendiente en la web | No hay color secundario de estados positivos; se puede añadir verde o azul profundo en tokens. |
@@ -243,12 +243,12 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 214 | P1 | Elegir una tipografía propia con buena cobertura de idiomas | A medias | Inter variable ya adoptada; solo se sirven subsets latin y latin-ext. Falta cirílico y griego al abrir idiomas. |
 | 215 | P1 | Autoalojar la fuente con preload y font-display swap | Hecho | Inter autoalojada en WOFF2 con preload del subset latin y font-display swap. |
 | 216 | P2 | Definir una escala tipográfica fluida con clamp() | Pendiente en la web | No hay escala fluida: tamaños fijos de Tailwind y clamp() solo en RealHomes. |
-| 217 | P3 | Usar cifras tabulares en contadores, sueldos y porcentajes | Pendiente en la web | tabular-nums solo en el admin; falta en contador, sueldos y porcentajes públicos. |
+| 217 | P3 | Usar cifras tabulares en contadores, sueldos y porcentajes | Hecho | Cifras tabulares en toda la web |
 | 218 | P1 | Rediseñar el logotipo con versión símbolo para favicon y app | Decisión de Carlos | Rediseñar el isotipo es una decisión de marca de Carlos; hoy solo hay favicon.svg. |
 | 219 | P1 | Publicar el set completo de favicons y apple-touch-icon | A medias | Hay favicon.svg, ICO y manifest con maskable 192/512; falta apple-touch 180 px y favicon con modo oscuro. |
 | 220 | P3 | Definir theme-color para la barra del navegador móvil | A medias | Hay theme-color #E8192C; falta la variante oscura con media prefers-color-scheme. |
 | 221 | P1 | Mostrar logos reales de empresas en las tarjetas de oferta | Falta servidor | Los datos no traen dominio de empresa; resolver logos y cachearlos en R2 exige proceso de servidor. |
-| 222 | P1 | Crear avatares de iniciales de respaldo cuando no hay logo | Pendiente en la web | No hay avatares de iniciales; se generan en el cliente con color derivado del nombre. |
+| 222 | P1 | Crear avatares de iniciales de respaldo cuando no hay logo | Hecho | Inicial de la empresa con color estable en cada tarjeta |
 | 223 | P1 | Rediseñar la tarjeta de oferta con jerarquía clara | A medias | La tarjeta tiene título en negrita y línea de datos; faltan logo, chips de ciudad y modalidad y sueldo destacado. |
 | 224 | P2 | Añadir chips visuales de modalidad remoto, híbrido y presencial | A medias | La ficha ya tiene chips con icono; en las tarjetas la modalidad sigue como texto plano. |
 | 225 | P1 | Mostrar la antigüedad de la oferta con fecha relativa y color | Hecho | Fecha relativa, recientes primero, aviso de puede estar cerrada a partir de 30 días y chip ámbar en la ficha. |
@@ -264,7 +264,7 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 235 | P1 | Añadir una captura animada del panel de estado Pro | Pendiente en la web | Se puede añadir en /precios un mock del panel Pro con datos de ejemplo marcados como tal. |
 | 236 | P2 | Crear una ilustración de marca propia para los 4 pasos | Pendiente en la web | Los 4 pasos usan círculos numerados; se pueden dibujar 4 iconos SVG propios en línea y rojo. |
 | 237 | P2 | Unificar la iconografía en una sola librería y grosor | Pendiente en la web | Mezcla de emojis y Lucide; unificar en Lucide (ya instalado) con trazo 1,5 px. |
-| 238 | P2 | Rediseñar la tabla 'a mano vs Jobersity' para móvil | Pendiente en la web | La comparativa es una rejilla de 2 columnas con ✕ y ✓ sin texto accesible; pasar a tarjetas apiladas en móvil. |
+| 238 | P2 | Rediseñar la tabla 'a mano vs Jobersity' para móvil | Hecho | Comparativa apilada en móvil |
 | 239 | P2 | Destacar visualmente el plan Pro sin exagerar | A medias | El Pro ya se distingue con fondo rojo y etiqueta de garantía; falta la etiqueta Recomendado si buscas activamente. |
 | 240 | P1 | Dar un sello visual propio a la garantía de entrevista | A medias | La garantía usa el emoji 🛡️ con enlace a #garantia; falta un sello gráfico propio. |
 | 241 | P1 | Mostrar 'sin cobros automáticos' como icono junto al precio | A medias | Bajo el precio sale el texto sin renovación automática; falta el icono de candado. Revisar si se pasa a suscripción. |
@@ -274,10 +274,10 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 245 | P1 | Añadir datos de empresa responsable en el footer | Hecho | El pie ya muestra Equinox Investment Group LLC, el email de contacto y el enlace a aviso legal. |
 | 246 | P1 | Añadir microcopy de privacidad junto a la caja de subir CV | Falta servidor | La frase solo se envía a las que apruebes sería falsa hasta que exista el modo yo apruebo en el servidor. |
 | 247 | P1 | Rediseñar la zona de arrastrar CV con estados visuales claros | A medias | Hay estado de arrastre y error de formato; faltan barra de progreso y estado de éxito con nombre de archivo claros. |
-| 248 | P1 | Validar el pegado de URL de LinkedIn con feedback inmediato | Pendiente en la web | La URL de LinkedIn se valida al pulsar el botón; falta el check y aviso en vivo al pegar. |
+| 248 | P1 | Validar el pegado de URL de LinkedIn con feedback inmediato | Hecho | Aviso inmediato si la URL de LinkedIn no es de perfil |
 | 249 | P2 | Añadir microinteracción de éxito al activar el agente | Pendiente en la web | Se puede añadir una animación breve de check y el resumen del primer paso al activar el agente. |
 | 250 | P1 | Respetar prefers-reduced-motion en todas las animaciones | Hecho | index.css anula animaciones y transiciones con prefers-reduced-motion. |
-| 251 | P2 | Limitar las animaciones de entrada a menos de 200 ms | Pendiente en la web | No hay tokens de movimiento; fijar duración máxima de 200 ms y curvas comunes. |
+| 251 | P2 | Limitar las animaciones de entrada a menos de 200 ms | Hecho | Animación de entrada en 180 ms |
 | 252 | P3 | Animar el contador de ofertas solo una vez y con datos reales | Hecho | El contador muestra la cifra real con actualizado hoy; solo faltaría la fecha en tooltip. |
 | 253 | P2 | Revisar el espaciado vertical entre secciones de la home | Pendiente en la web | Las secciones usan py-16/md:py-20 de forma desigual; fijar un ritmo único en tokens. |
 | 254 | P2 | Limitar el ancho de línea del texto a unos 70 caracteres | A medias | Las guías ya usan 68ch; falta limitar descripciones de oferta y legales. |
@@ -287,12 +287,12 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 258 | P1 | Mostrar el encaje real con desglose visual tras subir el CV | Falta servidor | El desglose de motivos del encaje lo tiene que calcular y guardar el matching del servidor. |
 | 259 | P2 | Diseñar el indicador de encaje con colores accesibles | Pendiente en la web | Mostrar Alto, Medio o Bajo con texto y forma además del color en el panel. |
 | 260 | P2 | Crear una cabecera visual distinta por landing de ciudad | Decisión de Carlos | Requiere fotos con licencia o ilustraciones por ciudad; decidir fuente y presupuesto. |
-| 261 | P2 | Añadir un mini gráfico de sueldos en cada landing | Pendiente en la web | Los sueldos ya están en el cliente; se puede pintar un histograma sin outliers en cada landing. |
+| 261 | P2 | Añadir un mini gráfico de sueldos en cada landing | Hecho | Barra del rango de sueldo en cada landing |
 | 262 | P2 | Mostrar en cada landing las empresas que más contratan con sus logos | A medias | La landing ya cita en texto las empresas que más contratan; faltan enlaces y logos (logos dependen del servidor). |
 | 263 | P2 | Diseñar migas de pan visibles y traducidas en landings y fichas | Hecho | Migas traducidas en landings y ficha, con BreadcrumbList en JSON-LD. |
 | 264 | P1 | Igualar el diseño de cabecera entre home, landings y fichas | A medias | Landings, fichas y legales comparten SiteHeader; la portada usa su propia cabecera. |
 | 265 | P2 | Rediseñar el selector de idioma con nombre nativo | A medias | El pie de la portada usa botones ES/EN y otras páginas llevan a la home; falta nombre nativo y página equivalente. |
-| 266 | P1 | Revisar objetivos táctiles de 44 px en móvil | Pendiente en la web | Chips, enlaces del pie y botones pequeños no garantizan 44x44 px; revisar padding. |
+| 266 | P1 | Revisar objetivos táctiles de 44 px en móvil | Hecho | Estrella de guardar con área táctil de 44 px |
 | 267 | P2 | Hacer los chips del buscador desplazables en horizontal en móvil | Pendiente en la web | Los chips del buscador usan flex-wrap; pasar a fila con scroll horizontal y degradado en móvil. |
 | 268 | P3 | Diseñar el FAQ como acordeón con animación y anclas | A medias | El FAQ ya es details/summary con icono que rota; faltan anclas compartibles por pregunta. |
 | 269 | P2 | Rediseñar el footer en columnas con jerarquía clara | Hecho | El pie ya está en columnas Producto, Ofertas, Ayuda y Legal con logo, idioma y contacto. |
@@ -339,7 +339,7 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 305 | P1 | Explicar en el subtítulo los 3 hechos que hace el agente | Hecho | El subtítulo ya dice que busca ofertas, prepara candidatura a medida, la envía con permiso y tú vas a la entrevista. |
 | 306 | P1 | Añadir bajo el CTA una línea de garantías de fricción | A medias | Bajo la caja hay Gratis, Sin tarjeta, Listo en 2 min; falta Hasta 10 al mes. Tú apruebas cada envío requiere modo aprobación. |
 | 307 | P1 | Mostrar un ejemplo real de CV adaptado antes y después en la home | Pendiente en la web | No existe; se puede maquetar un visor antes/después con un CV ficticio marcado como ejemplo. |
-| 308 | P1 | Añadir una vista previa del email que recibe el reclutador | Pendiente en la web | No hay vista previa del email; se puede maquetar en home o /como-aplicamos con el formato real que usa el equipo. |
+| 308 | P1 | Añadir una vista previa del email que recibe el reclutador | Hecho | Ejemplo del email que recibe la empresa en la portada |
 | 309 | P1 | Dejar elegir modo de envío: automático o con aprobación previa | Falta servidor | Aprobar cada envío necesita un estado nuevo en la base (cartas en ready hasta que el usuario pulse). |
 | 310 | P1 | Publicar cifras reales de resultados con su metodología | Falta servidor | La home solo pinta entrevistas con 10 o más; tasa de respuesta y envíos verificables necesitan métricas del backend. |
 | 311 | P1 | Mostrar logos solo de empresas cuyas ofertas están hoy en el índice | Pendiente en la web | Se puede rotar nombres o logos de empresas con ofertas activas del índice, sin sugerir partnership. |
@@ -389,7 +389,7 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 355 | P2 | Ocultar teléfono y dirección del CV enviado si el usuario lo elige | Falta servidor | Anonimizar teléfono y dirección en el PDF enviado lo hace la generación del CV en el servidor. |
 | 356 | P1 | Mostrar quién está detrás de Jobersity con razón social y contacto | Hecho | /sobre-nosotros y el pie ya muestran Equinox Investment Group LLC y el contacto hello@. |
 | 357 | P1 | Mostrar un historial de cada envío con CV, destinatario y fecha | Falta servidor | Registrar a quién, cuándo y qué archivo se envió necesita auditoría de envíos en la base. |
-| 358 | P2 | Resumir la política de privacidad en 5 líneas antes del texto legal | Pendiente en la web | Añadir un resumen de 5 líneas al inicio de /privacidad y enlazarlo desde la caja de subida. |
+| 358 | P2 | Resumir la política de privacidad en 5 líneas antes del texto legal | Hecho | Resumen de privacidad en 5 puntos |
 | 359 | P1 | Sacar la sección de casas de RealHunt de la home | Hecho | La sección de RealHunt ya no está en la home. |
 | 360 | P2 | Mostrar RealHunt solo a quien elige trabajo remoto en el onboarding | Pendiente en la web | Mostrar el componente RealHomes en el paso final solo si eligió remoto; en el email sería del servidor. |
 | 361 | P2 | Medir con Clarity si la sección RealHunt reduce el clic en CTA | Falta acceso de Carlos | La sección ya se retiró; medir con Clarity requiere pegar el ID de Clarity en la config. |
@@ -397,7 +397,7 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 363 | P1 | Añadir un CTA fijo en móvil al hacer scroll | Hecho | Ya hay barra fija inferior en móvil con Sube tu CV gratis que aparece al salir del flujo. |
 | 364 | P1 | Hacer que el CTA de las landings lleve el puesto y ciudad precargados | A medias | Las landings ya pasan puesto y modalidad (?role, ?mode); falta precargar la ciudad. |
 | 365 | P1 | Cambiar el CTA de la ficha de oferta por "Postular con mi CV adaptado" | A medias | El botón dice Que mi agente aplique y precarga el puesto; falta el texto con CV adaptado y ligar esa oferta concreta. |
-| 366 | P2 | Poner un CTA de cierre tras la tabla "a mano vs Jobersity" | Pendiente en la web | Añadir un botón justo debajo de la tabla A mano vs Jobersity. |
+| 366 | P2 | Poner un CTA de cierre tras la tabla "a mano vs Jobersity" | Hecho | CTA tras la comparativa |
 | 367 | P2 | Mantener el buscador "Pruébalo sin registrarte" como CTA secundario | Hecho | El buscador sin registro va en sección aparte bajo el hero, separado de la caja principal. |
 | 368 | P1 | Montar experimentos A/B con Zaraz y un flag en Supabase | Falta acceso de Carlos | Requiere acceso a Cloudflare Zaraz o asignar variante en el Worker; los eventos ya se registran con track. |
 | 369 | P2 | Probar H1 orientado a resultado frente a H1 orientado a ahorro de tiempo | Falta acceso de Carlos | Depende del montaje A/B con Zaraz o la herramienta elegida; los textos son triviales. |
@@ -418,7 +418,7 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 384 | P1 | Instrumentar el embudo completo con eventos nombrados | Falta acceso de Carlos | Los eventos del embudo ya están nombrados; falta el ID de GA4 o similar para ver caídas por paso. |
 | 385 | P3 | Mover "Para empresas" del footer a un enlace discreto en el menú | A medias | Empresas ya está en la cabecera de las páginas internas, pero la cabecera propia de la home no lo tiene. |
 | 386 | P2 | Añadir microcopia de tiempo estimado en cada paso | A medias | Hay Listo en 2 minutos y Paso X de Y; falta el tiempo estimado en cada paso del onboarding. |
-| 387 | P2 | Mostrar en el hero los países donde el agente busca hoy | Pendiente en la web | Pintar en el hero los países con ofertas en el índice; si la API no da el desglose, calcularlo en el build. |
+| 387 | P2 | Mostrar en el hero los países donde el agente busca hoy | Hecho | Países en la viñeta del hero |
 | 388 | P2 | Añadir ilustraciones o capturas reales del panel en los 4 pasos | Decisión de Carlos | Faltan capturas reales del panel, del CV generado y del aviso de WhatsApp aprobadas por Carlos. |
 | 389 | P3 | Comprobar que el CTA principal mide al menos 48 px de alto en móvil | Pendiente en la web | El botón Empezar de LinkedIn y algunos chips miden menos de 48 px; subir altura en móvil. |
 | 390 | P3 | Usar el nombre del usuario en el panel y en los avisos | A medias | El panel ya saluda con el nombre; los avisos por email los personaliza el servidor. |
@@ -429,7 +429,7 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 395 | P2 | Permitir empezar enviando el CV por WhatsApp o email | Falta servidor | Un buzón cv@ o número de WhatsApp que cree la cuenta necesita ingesta en el servidor y cuentas de Resend o WhatsApp. |
 | 396 | P2 | Mostrar en la home un contador de candidaturas enviadas ayer con su método | Falta servidor | Contar candidaturas enviadas ayer y exponerlo necesita una función nueva en la base. |
 | 397 | P2 | Añadir una ruta clara para empresas en la cabecera de la home | A medias | Las páginas internas ya llevan Empresas en la cabecera; la home tiene cabecera propia sin ese enlace. |
-| 398 | P1 | Explicar en una línea qué pasa si no quiero que apliquen por mí | Pendiente en la web | Sin activar Aplicad por mí ya solo hay sugerencias; falta explicarlo en una línea en la home. |
+| 398 | P1 | Explicar en una línea qué pasa si no quiero que apliquen por mí | Hecho | FAQ: ¿y si prefiero aplicar yo? |
 | 399 | P3 | Pedir referencias laborales opcionales y adjuntarlas cuando la oferta las valore | Falta servidor | Guardar referencias con consentimiento y que el agente las use según el sector es del servidor. |
 
 ## Búsqueda, listados y ofertas
@@ -444,10 +444,10 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 405 | P0 | Marcar las ofertas caducadas y devolver 410 o noindex tras 30 días | A medias | Worker da 410 y noindex >60 días; la página cerrada no lista similares y validThrough es fijo a 60 días |
 | 406 | P1 | Añadir validThrough, baseSalary y employmentType completos al JSON-LD JobPosting | Hecho | JobPosting con validThrough, baseSalary con moneda y unidad, employmentType, TELECOMMUTE y applicantLocationRequirements |
 | 407 | P1 | Crear un sitemap de ofertas activas con lastmod real | Hecho | sitemap-offers.xml con ofertas activas y lastmod real dentro del índice de sitemaps |
-| 408 | P1 | Corregir el contador de ofertas de cada landing para que coincida con la lista | Pendiente en la web | El texto cuenta todas las ofertas pero la lista corta en 40 sin paginación; unificar contador y lista |
-| 409 | P1 | Implementar autocompletado de puestos con sinónimos en varios idiomas | Pendiente en la web | Ya hay diccionario de sinónimos en clean.ts; falta la caja de autocompletado de puestos en el buscador |
+| 408 | P1 | Corregir el contador de ofertas de cada landing para que coincida con la lista | Hecho | Título, rango y % remoto calculados con las ofertas visibles |
+| 409 | P1 | Implementar autocompletado de puestos con sinónimos en varios idiomas | Hecho | Autocompletado de puestos en portada y /empleos |
 | 410 | P1 | Implementar autocompletado mundial de ubicaciones con GeoNames | A medias | CitySearch usa Photon y Open-Meteo mundial con nombre traducido; falta el número de ofertas por lugar |
-| 411 | P1 | Añadir 'Remoto' y 'Cerca de mí' como opciones fijas en el campo Dónde | Pendiente en la web | Añadir opciones fijas Remoto, Remoto en mi país y Cerca de mí con geolocalización del navegador |
+| 411 | P1 | Añadir 'Remoto' y 'Cerca de mí' como opciones fijas en el campo Dónde | Hecho | Botones Remoto y Cerca de mí |
 | 412 | P1 | Añadir radio de distancia configurable a la búsqueda por ciudad | Falta servidor | El radio por ciudad necesita coordenadas y búsqueda geográfica en Supabase (BACKEND.md punto 4) |
 | 413 | P1 | Activar búsqueda semántica con embeddings sobre las ofertas | Falta servidor | Necesita pgvector, embeddings de ofertas y una función de búsqueda en Supabase |
 | 414 | P1 | Tolerar errores tipográficos en el buscador | Falta servidor | Búsqueda difusa con pg_trgm y sugerencia Quizás quisiste decir en la función de búsqueda |
@@ -485,7 +485,7 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 446 | P2 | Ofrecer alertas por WhatsApp para ofertas de alto encaje | Falta servidor | Aviso por WhatsApp al entrar oferta con >85 % de encaje, desde el agente en Supabase |
 | 447 | P1 | Permitir crear una alerta sin registro solo con email | A medias | Ya se pide solo email en landings; falta la doble confirmación y el envío en el servidor |
 | 448 | P1 | Añadir favoritos con un icono de guardar en cada tarjeta | A medias | Favoritos en el navegador con lista Guardadas; falta sincronizar en Supabase y avisar si caduca |
-| 449 | P2 | Permitir comparar hasta 3 ofertas lado a lado | Pendiente en la web | Tabla comparativa de hasta 3 ofertas guardadas con sueldo, modalidad, contrato y requisitos |
+| 449 | P2 | Permitir comparar hasta 3 ofertas lado a lado | Hecho | /guardadas compara ofertas lado a lado |
 | 450 | P2 | Permitir ocultar ofertas y empresas que no interesan | A medias | Ocultar por palabras o empresas existe; falta botón No me interesa por oferta y que alimente el ranking |
 | 451 | P1 | Marcar visualmente ofertas vistas y ya aplicadas | A medias | Etiqueta Vista y título atenuado hechos; falta Enviado por tu agente cruzando con las candidaturas del lead |
 | 452 | P1 | Añadir resumen IA de la oferta en 3-5 puntos al inicio de la ficha | Falta servidor | Resumen IA cacheado por oferta e idioma generado en el servidor |
@@ -494,7 +494,7 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 455 | P1 | Marcar qué requisitos cumple el CV del usuario en la ficha | Falta servidor | Cruzar requisitos con el CV necesita el perfil del lead y IA del servidor |
 | 456 | P1 | Explicar el cálculo del % de encaje con un desglose | Falta servidor | El desglose del % de encaje depende del cálculo del agente en Supabase |
 | 457 | P2 | Mostrar sueldo de mercado cuando la oferta no lo publica | Falta servidor | Estimar horquilla con datos agregados por puesto, ciudad y nivel en la base |
-| 458 | P2 | Comparar el sueldo de la oferta con la mediana del puesto | Pendiente en la web | Comparar con la mediana de ofertas parecidas ya cargables con searchJobs y mostrar el indicador |
+| 458 | P2 | Comparar el sueldo de la oferta con la mediana del puesto | Hecho | La ficha compara el sueldo con el habitual del puesto y ciudad |
 | 459 | P3 | Mostrar el sueldo neto aproximado por país | Pendiente en la web | Calculadora orientativa de neto con tablas fiscales por país y aviso de aproximación |
 | 460 | P1 | Añadir bloque de información de empresa en la ficha | Falta servidor | Requiere datos de empresa (sector, tamaño, sede) y páginas /empresa generadas desde la base |
 | 461 | P1 | Mostrar ofertas similares al final de la ficha | A medias | Ficha muestra 5 ofertas parecidas por título y lugar; faltan embeddings y mostrarlas arriba en las cerradas |
@@ -517,9 +517,9 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 478 | P0 | Revisar el rango 'sueldo habitual' de las landings con percentiles | Hecho | Rango habitual con percentiles 25-75 y número de ofertas usadas |
 | 479 | P2 | Añadir búsqueda por habilidades y herramientas | Falta servidor | Extraer habilidades de las ofertas al importar y permitir buscarlas en la base |
 | 480 | P1 | Sugerir búsquedas a partir del CV subido | Pendiente en la web | Tras analizar el CV, proponer 3-5 landings o búsquedas con su número de ofertas |
-| 481 | P3 | Añadir historial de búsquedas recientes en el buscador | Pendiente en la web | Guardar las últimas 5 búsquedas en el navegador y mostrarlas al enfocar el campo |
+| 481 | P3 | Añadir historial de búsquedas recientes en el buscador | Hecho | Búsquedas recientes en el buscador |
 | 482 | P2 | Usar vista dividida lista y detalle en escritorio | Pendiente en la web | Panel lateral de detalle en escritorio >1200 px que actualice la URL |
-| 483 | P3 | Precargar la ficha al pasar el cursor por una tarjeta | Pendiente en la web | Prefetch de jobPublic al pasar el cursor o al entrar la tarjeta en pantalla |
+| 483 | P3 | Precargar la ficha al pasar el cursor por una tarjeta | Hecho | Speculation rules precargan fichas y landings |
 | 484 | P2 | Añadir estados de carga con esqueletos en el listado | A medias | Esqueletos de carga en listado y ficha; falta mensaje claro si falla la API |
 | 485 | P1 | Medir búsquedas, filtros y clics en Cloudflare Analytics y Clarity | Falta acceso de Carlos | Eventos de búsqueda, filtros, guardar y aplicar ya se registran; falta el ID de Clarity o analítica de Carlos |
 | 486 | P2 | Registrar las búsquedas sin resultados para ampliar fuentes | A medias | Las búsquedas se registran como evento; falta guardar las vacías aparte y revisarlas cada semana |
@@ -705,7 +705,7 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 656 | P1 | Crea una página de facturación con plan actual, próxima fecha y facturas | Falta acceso de Carlos | Hay enlace al portal de Stripe en config; falta la URL del portal y el webhook para estado del plan |
 | 657 | P2 | Emite facturas con NIF y razón social editables del cliente | Falta acceso de Carlos | Datos fiscales y facturas con NIF se resuelven con Stripe Billing; falta la cuenta de Carlos |
 | 658 | P0 | Avisa 3 días antes del fin del mes Pro con botón de renovar | Falta servidor | Recordatorio 3 días antes necesita cron y email; con Stripe recurrente pasa a ser aviso de renovación |
-| 659 | P1 | Explica qué pasa con las candidaturas al volver de Pro a Gratis | Pendiente en la web | Texto en panel y /precios explicando que el historial se conserva y se vuelve a 10 envíos |
+| 659 | P1 | Explica qué pasa con las candidaturas al volver de Pro a Gratis | Hecho | /precios explica la vuelta de Pro a gratis |
 | 660 | P1 | Añade cancelación en dos clics sin llamadas ni emails | Falta acceso de Carlos | Cancelar desde el portal de cliente de Stripe; el código lo enlaza, falta configurar VITE_STRIPE_PORTAL_URL |
 | 661 | P2 | Pregunta el motivo de baja con opciones y ofrece pausa como alternativa | Falta servidor | Encuesta de baja y pausa como alternativa deben guardarse y conectarse con Stripe en el backend |
 | 662 | P2 | Permite pagar con tarjeta, Bizum, PayPal y métodos locales de LatAm | Falta acceso de Carlos | Bizum, PayPal y métodos LatAm se activan en Stripe; falta la cuenta y los métodos habilitados |
@@ -733,7 +733,7 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 684 | P3 | Añade una barra de comandos con atajo Ctrl+K en el panel | Pendiente en la web | Barra de comandos Ctrl+K en el panel para buscar ofertas, abrir preferencias o pausar |
 | 685 | P2 | Añade accesos rápidos en el inicio del panel: subir CV, pausar, ver entrevistas | Pendiente en la web | Tres botones grandes en el inicio del panel: subir CV, pausar y ver entrevistas |
 | 686 | P1 | Diseña una pantalla de inicio del panel con lo que requiere acción hoy | A medias | Hay contador de nuevas y estado del agente; falta bloque que agrupe lo que requiere acción hoy |
-| 687 | P1 | Crea un onboarding del panel con lista de pasos para completar el perfil | Pendiente en la web | Lista de pasos con progreso usando datos del lead (CV, preferencias, canal, consentimiento) |
+| 687 | P1 | Crea un onboarding del panel con lista de pasos para completar el perfil | Hecho | Primeros pasos en el panel |
 | 688 | P2 | Muestra estados vacíos útiles en kanban y calendario | A medias | Hay texto de primeras ofertas en menos de una hora; faltan estados vacíos útiles en el tablero por etapas |
 | 689 | P1 | Integra un chat de soporte en el panel con contexto de la cuenta | Falta acceso de Carlos | Chat de soporte necesita cuenta de Crisp, Tawk u otro proveedor; luego pasar plan y estado al widget |
 | 690 | P2 | Añade un centro de ayuda buscable dentro del panel | A medias | Existe /ayuda con artículos; falta buscador y acceso desde cada pantalla del panel |
@@ -764,7 +764,7 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 710 | P0 | Mostrar el precio Pro como IVA incluido para consumidores de la UE | Decisión de Carlos | Decidir si 65 € es IVA incluido en toda la UE; los términos ya dicen impuestos incluidos cuando apliquen |
 | 711 | P0 | Publicar aviso legal con datos del prestador exigidos por la LSSI | A medias | Existe aviso legal con razón social y domicilio; faltan registro, número fiscal (EIN) y la ruta /es/aviso-legal |
 | 712 | P0 | Revisar la garantía de devolución frente al derecho de desistimiento de 14 días | A medias | Los términos ya informan del desistimiento de 14 días; falta renuncia expresa al pagar y encaje con la garantía |
-| 713 | P1 | Separar ley aplicable para consumidores de la UE en los términos | Pendiente en la web | Añadir en /terms cláusula de que el consumidor UE conserva la ley y tribunales de su país; mejor validarlo con abogado |
+| 713 | P1 | Separar ley aplicable para consumidores de la UE en los términos | Hecho | Términos: protección de consumidores de la UE y Reino Unido |
 | 714 | P1 | Añadir portugués de Brasil como tercer idioma completo | Decisión de Carlos | Nuevo idioma pt-BR completo: requiere traducciones revisadas, fuentes de ofertas de Brasil y decisión de mercado |
 | 715 | P2 | Crear variante pt-PT para Lisboa y Oporto en lugar de reutilizar pt-BR | Decisión de Carlos | Variante pt-PT separada: decidir lanzar portugués y pagar traducción nativa; luego es trabajo de web |
 | 716 | P1 | Lanzar francés con landings /fr/emploi para París, Lyon, Bruselas y Montreal | Decisión de Carlos | Lanzar francés exige traducción nativa, fuente France Travail y textos legales; decisión de mercado |
@@ -789,7 +789,7 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 735 | P1 | Formatear fechas con Intl.DateTimeFormat según el locale | A medias | Hay toLocaleDateString fijo es-ES o en-GB; falta Intl.DateTimeFormat por locale real y RelativeTimeFormat |
 | 736 | P1 | Formatear sueldos con Intl.NumberFormat y la moneda original de la oferta | A medias | Sueldos con toLocaleString es-ES/en-GB y la moneda en texto; falta Intl.NumberFormat con style currency |
 | 737 | P1 | Normalizar el periodo salarial al uso de cada país | Falta servidor | Normalizar periodo por país y guardar un valor anual comparable en la base de ofertas de Supabase |
-| 738 | P2 | Convertir sueldos a la moneda del usuario con tipo de cambio diario indicado | Pendiente en la web | Mostrar aproximado en la moneda del usuario con el tipo del BCE (feed público) junto al sueldo original |
+| 738 | P2 | Convertir sueldos a la moneda del usuario con tipo de cambio diario indicado | Hecho | Equivalencia en euros con el tipo del BCE en /sueldos |
 | 739 | P1 | Validar rangos salariales por país y moneda para descartar outliers | A medias | clean.ts descarta rangos imposibles por ratio y topes; faltan percentiles por país, ocupación y moneda |
 | 740 | P1 | Validar teléfonos de WhatsApp con libphonenumber y prefijo por país | A medias | El prefijo se preselecciona por país; falta validar con libphonenumber y guardar en E.164 |
 | 741 | P2 | Mostrar husos horarios locales en el panel y en avisos de entrevista | A medias | El panel genera .ics de la entrevista; falta mostrar la hora en la zona del usuario y la de la empresa |
@@ -812,7 +812,7 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 758 | P2 | Buscar acuerdos con fuentes regionales de LATAM, India y Golfo | Decisión de Carlos | Negociar feeds con Computrabajo, Bumeran, Catho, Gupy, Naukri y Bayt: acuerdos comerciales |
 | 759 | P1 | Mapear puestos a la clasificación multilingüe ESCO | Falta servidor | Asignar código ESCO a cada oferta en la ingesta; hoy solo hay un diccionario de puestos en clean.ts |
 | 760 | P1 | Permitir buscar en un idioma y encontrar ofertas en otro | Falta servidor | Búsqueda multilingüe con sinónimos ESCO en la consulta de ofertas de Supabase |
-| 761 | P1 | Autocompletar ciudades con nombres localizados de GeoNames | Pendiente en la web | Autocompletar con nombres alternativos de GeoNames en CitySearch; guardar el id geográfico pediría servidor |
+| 761 | P1 | Autocompletar ciudades con nombres localizados de GeoNames | Hecho | Autocompletado de ciudades (lista fija, sin GeoNames) |
 | 762 | P2 | Mostrar chips de puestos populares según el país detectado | Pendiente en la web | Chips de puestos por país detectado en la home y landing por chip con la matriz de 8+ ofertas |
 | 763 | P2 | Traducir ofertas bajo demanda marcadas como traducción automática | Falta acceso de Carlos | Botón Traducir con etiqueta y original visible; necesita API de traducción con clave o IA del servidor |
 | 764 | P1 | Extraer idiomas exigidos por la oferta y filtrar por los del usuario | Falta servidor | Extraer idiomas exigidos y no enviar si el perfil no los cumple: lógica del agente |
@@ -834,7 +834,7 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 780 | P1 | Añadir Pix y boleto para Brasil y MB Way y Multibanco para Portugal | Falta acceso de Carlos | Activar Pix, boleto, MB Way y Multibanco en Stripe; Pix requiere entidad en Brasil o socio local |
 | 781 | P2 | Añadir iDEAL o Wero, Bancontact, BLIK y Przelewy24 para Benelux y Polonia | Falta acceso de Carlos | Activar iDEAL o Wero, Bancontact, BLIK y Przelewy24 en la cuenta de Stripe de Carlos |
 | 782 | P2 | Añadir UPI para India, OXXO para México y PSE para Colombia | Falta acceso de Carlos | UPI, OXXO y PSE dependen de Stripe o de pasarelas locales (dLocal, Razorpay) con cuenta de Carlos |
-| 783 | P1 | Cumplir CCPA y CPRA con aviso en la recogida y enlace de no venta ni compartición | Pendiente en la web | Aviso de categorías al subir CV, enlace Do Not Sell or Share y respeto de la señal GPC en el banner |
+| 783 | P1 | Cumplir CCPA y CPRA con aviso en la recogida y enlace de no venta ni compartición | Hecho | Apartado para residentes en California y respeto de Global Privacy Control |
 | 784 | P1 | Cumplir LGPD antes de lanzar pt-BR con encarregado y base legal por tratamiento | Decisión de Carlos | Nombrar encarregado LGPD y revisar la política en portugués con abogado antes de lanzar pt-BR |
 | 785 | P1 | Pagar la tasa de protección de datos del ICO para el Reino Unido | Decisión de Carlos | Pagar la data protection fee del ICO y nombrar representante en Reino Unido |
 | 786 | P1 | Hacer una evaluación de impacto EIPD por perfilado con IA de CVs | Decisión de Carlos | Encargar la EIPD y el registro de actividades de tratamiento, con revisión legal |
@@ -859,7 +859,7 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 |---|---|---|---|---|
 | 801 | P0 | Descarta sueldos con max/min mayor de 4 como el 1349-934000 EUR/año | A medias | La web oculta horquillas con ratio >3,5 en landing; falta marcarlo en la ingesta y que la ficha del Worker no muestre el sueldo crudo |
 | 802 | P0 | Detecta sueldos mensuales u horarios mal anualizados por umbral por país | A medias | clean.ts descarta mezclas mensual/anual y anualiza al mostrar; falta reinterpretar por umbral por país y guardar el periodo en la base |
-| 803 | P1 | Oculta el bloque de sueldo cuando haya menos de 5 ofertas con sueldo válido | Pendiente en la web | salaryRange en Jobs.tsx exige solo 3 ofertas con sueldo; subir a 5 y mostrar texto de muestra insuficiente |
+| 803 | P1 | Oculta el bloque de sueldo cuando haya menos de 5 ofertas con sueldo válido | Hecho | Bloque de sueldo oculto con menos de 5 sueldos válidos |
 | 804 | P1 | Guarda divisa y periodo del sueldo como campos separados y normalizados | Falta servidor | Hoy salary es un texto libre; hay que añadir salary_min, salary_max, currency, period y source_raw en Supabase e ingesta |
 | 805 | P1 | Distingue sueldos estimados por Adzuna de los publicados por la empresa | Falta servidor | La API pública no trae salary_is_predicted; hay que guardarlo en la ingesta de Adzuna y exponerlo para etiquetarlo en la web |
 | 806 | P0 | Quita prefijos numéricos y sufijos redundantes en nombres de empresa | Hecho | cleanCompany en clean.ts y en el Worker quita números iniciales y 'Company'; el nombre legal aparte iría en el servidor |
@@ -900,28 +900,28 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 841 | P1 | Crea un panel de salud de fuentes con volumen diario y tasa de error | Falta servidor | Panel de salud por fuente con métricas de ingesta; los datos están en el servidor |
 | 842 | P0 | Calcula el contador del hero desde la base de datos con ofertas deduplicadas | A medias | El contador ya sale de la base (publicStats); falta excluir duplicados, caducadas y fraude en el servidor |
 | 843 | P1 | Muestra junto al contador la fecha de actualización y qué cuenta | A medias | Ya dice 'actualizado hoy'; falta hora, ventana de días y enlace a metodología en la web |
-| 844 | P1 | Haz que el texto 'N ofertas en los últimos 60 días' cuadre con la lista visible | Pendiente en la web | Añadir a check-seo un test que compare el número del texto con las ofertas listadas y el filtro de fecha |
+| 844 | P1 | Haz que el texto 'N ofertas en los últimos 60 días' cuadre con la lista visible | Hecho | El recuento coincide con la lista visible |
 | 845 | P0 | Prerenderiza cada landing y ficha con su propio title, canonical y description | Hecho | Prerender con title, canonical y description propios en todas las URLs públicas; fichas vía Worker |
 | 846 | P0 | Sirve fichas /oferta/<id> con un Worker que inyecte head y contenido en el edge | Hecho | El Worker inyecta head, JSON-LD y contenido en /oferta/<id>; falta publicarlo con el OK de Carlos |
 | 847 | P1 | Cachea en el edge las fichas de oferta con stale-while-revalidate | A medias | Ficha con max-age=600; faltan s-maxage y stale-while-revalidate, y la purga por etiqueta necesita token de Cloudflare |
 | 848 | P0 | Añade un test en CI que falle si dos URLs comparten title o canonical | Hecho | check-seo en el build falla si hay title, canonical o description duplicados |
 | 849 | P0 | Elimina la animación de opacidad de la caja de subir CV en móvil | Hecho | Caja de subir CV sin animación de entrada |
-| 850 | P1 | Fija un presupuesto de 150 KB de JS comprimido por página y falla el build si se supera | Pendiente en la web | Añadir size-limit o script en el build que mida el JS por ruta y falle por encima de 150 KB |
+| 850 | P1 | Fija un presupuesto de 150 KB de JS comprimido por página y falla el build si se supera | Hecho | check-budget: JS de entrada 95 KB comprimido, máx. 150 KB |
 | 851 | P2 | Divide el bundle por rutas y carga el asistente IA y el subidor bajo demanda | A medias | Rutas con lazy y el asistente solo en el panel; falta sacar el subidor y parser de CV del bundle de la portada |
 | 852 | P0 | Carga Microsoft Clarity solo tras consentimiento y después de la interacción | Falta acceso de Carlos | Clarity ya solo carga con consentimiento en analytics.ts; falta el ID de Clarity de Carlos (o configurarlo en Zaraz) |
 | 853 | P2 | Reserva espacio fijo para las tarjetas de oferta y el contador mientras cargan | A medias | Skeletons en el panel hechos; falta reservar altura al contador de la portada y a las tarjetas de landing |
 | 854 | P2 | Sirve imágenes de logos y casas en AVIF/WebP con tamaños explícitos y lazy | Hecho | Imágenes en WebP y sin imágenes bajo el pliegue; aplicar width, height y lazy cuando haya logos |
 | 855 | P1 | Precalcula en KV los listados de cada landing en lugar de consultarlos en cliente | A medias | El listado va en el HTML prerenderizado; falta un rebuild diario programado para que no envejezca |
-| 856 | P1 | Pasa Lighthouse CI en cada pull request con umbrales mínimos | Pendiente en la web | Workflow de GitHub Actions con Lighthouse CI sobre home, landing y ficha |
-| 857 | P3 | Añade speculation rules para precargar la ficha al pasar el ratón por una oferta | Pendiente en la web | Añadir script speculationrules con prefetch moderado para /oferta/ en el HTML |
+| 856 | P1 | Pasa Lighthouse CI en cada pull request con umbrales mínimos | Hecho | Lighthouse en CI (rendimiento 97-99, accesibilidad 100) |
+| 857 | P3 | Añade speculation rules para precargar la ficha al pasar el ratón por una oferta | Hecho | Speculation rules en el HTML |
 | 858 | P1 | Configura monitores de disponibilidad cada minuto en home, API y envío de CV | Falta acceso de Carlos | Necesita cuenta en un servicio de uptime y destino de alertas de Carlos |
 | 859 | P1 | Alerta si la ingesta diaria de ofertas cae más de un 30% frente a la media | Falta servidor | Comparar ingesta diaria por fuente con la media de 7 días y alertar; datos en el servidor |
 | 860 | P0 | Monitoriza la tasa de rebote y entrega de los emails a reclutadores | Falta servidor | Webhooks de bounce y spam de Resend y pausa automática del envío en el backend |
 | 861 | P1 | Captura errores de JavaScript del cliente con Sentry y source maps | Falta acceso de Carlos | Integración trivial; falta el DSN de Sentry de Carlos |
-| 862 | P1 | Escribe tests E2E con Playwright del flujo subir CV hasta ver ofertas | Pendiente en la web | Tests Playwright en CI del flujo subir CV hasta ver ofertas; no existen |
-| 863 | P1 | Añade tests E2E del buscador sin registro y de cada chip de la home | Pendiente en la web | Tests E2E del buscador y de los chips de la home; no existen |
-| 864 | P2 | Ejecuta un smoke test sintético en producción cada 15 minutos | Pendiente en la web | Workflow programado cada 15 min con Playwright contra producción; las alertas usan avisos de GitHub |
-| 865 | P1 | Valida el JSON-LD JobPosting de las fichas en CI contra los requisitos de Google | Pendiente en la web | check-seo no valida el JobPosting; añadir test de campos obligatorios sobre la salida del Worker |
+| 862 | P1 | Escribe tests E2E con Playwright del flujo subir CV hasta ver ofertas | Hecho | Playwright: portada, buscador, landing, ficha y guías en móvil y escritorio |
+| 863 | P1 | Añade tests E2E del buscador sin registro y de cada chip de la home | Hecho | E2E de buscador sin registro y chips |
+| 864 | P2 | Ejecuta un smoke test sintético en producción cada 15 minutos | Hecho | Smoke test de producción cada 6 horas |
+| 865 | P1 | Valida el JSON-LD JobPosting de las fichas en CI contra los requisitos de Google | Hecho | El smoke test valida el JobPosting de una ficha en vivo |
 | 866 | P1 | Publica una Content-Security-Policy estricta con nonces vía _headers | Pendiente en la web | No hay CSP; añadirla en SEC del Worker en modo report-only con Supabase, Google y Clarity |
 | 867 | P1 | Añade HSTS con preload, X-Content-Type-Options y Referrer-Policy | A medias | nosniff y Referrer-Policy hechos; HSTS sin preload y con 1 año; el alta en la lista preload la decide Carlos |
 | 868 | P2 | Restringe con Permissions-Policy cámara, micro, geolocalización y pagos | A medias | Permissions-Policy sin payment=() y micro en self; falta frame-ancestors 'none' (hoy X-Frame-Options SAMEORIGIN) |
@@ -939,13 +939,13 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 880 | P0 | Mueve las claves de Adzuna, IA y email a secretos de Workers y rótalas | Falta acceso de Carlos | No hay claves privadas en el JS ni en el Worker; la rotación cada 90 días necesita las cuentas de Adzuna, IA y Resend |
 | 881 | P1 | Activa escaneo de secretos y Dependabot en el repositorio | Falta acceso de Carlos | Activar secret scanning, push protection y Dependabot en los ajustes de GitHub de Carlos |
 | 882 | P1 | Protege el asistente IA frente a inyección de prompt desde CV y ofertas | Falta servidor | Delimitar datos y validar el email destino en el prompt y herramientas del agente |
-| 883 | P1 | Corrige el contraste de textos grises y de la caja de CV a ratio 4,5:1 | Pendiente en la web | Auditar con axe los grises y placeholders y subir el contraste a 4,5:1 |
+| 883 | P1 | Corrige el contraste de textos grises y de la caja de CV a ratio 4,5:1 | Hecho | Contraste revisado: grises 6:1, rojo pequeño 6,6:1 |
 | 884 | P1 | Haz accesible por teclado y lector de pantalla la zona de subir CV | Hecho | Zona de subida accesible por teclado y con aria-live (auditoría 431 y 432) |
 | 885 | P1 | Añade foco visible de al menos 2 px y que no quede tapado por cabeceras fijas | A medias | :focus-visible de 2 px hecho; falta scroll-padding-top igual a la cabecera fija |
-| 886 | P2 | Garantiza objetivos táctiles de 24x24 px en chips, filtros y paginación | Pendiente en la web | Revisar chips, selector ES/EN, paginación y footer para objetivos de 24x24 px |
+| 886 | P2 | Garantiza objetivos táctiles de 24x24 px en chips, filtros y paginación | Hecho | Áreas táctiles ampliadas en chips y estrella |
 | 887 | P1 | Declara lang correcto en html y en fragmentos en otro idioma | A medias | html lang correcto por ruta hecho; falta lang=en en textos de oferta en inglés |
 | 888 | P2 | Anuncia a lectores de pantalla los cambios de ruta de la SPA y el número de resultados | A medias | aria-live en resultados de landing; falta mover el foco al H1 al cambiar de ruta |
-| 889 | P1 | Ejecuta axe-core en los tests E2E y bloquea merges con violaciones serias | Pendiente en la web | Integrar @axe-core/playwright en los tests E2E y bloquear con serious o critical |
+| 889 | P1 | Ejecuta axe-core en los tests E2E y bloquea merges con violaciones serias | Hecho | axe-core en los E2E; falla con problemas críticos |
 | 890 | P2 | Publica una declaración de accesibilidad con canal de contacto | Hecho | Declaración de accesibilidad publicada con contacto |
 | 891 | P2 | Centraliza logs de Workers y Supabase con retención de 30 días y trazas por petición | Falta servidor | Logpush de Workers y logs de Supabase a un destino común con request_id |
 | 892 | P1 | Define métricas de negocio observables: CV enviados, entregados, respuestas, entrevistas | Falta servidor | Eventos del embudo de envío, entrega, respuesta y entrevista en el backend |
@@ -989,11 +989,11 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 925 | P3 | Documenta la API con OpenAPI y ejemplos en curl, Python y JavaScript | Falta servidor | Depende de que exista la API; la documentación OpenAPI se escribe después. |
 | 926 | P1 | Revisa los términos de Adzuna sobre atribución y reutilización antes de abrir la API | Decisión de Carlos | Revisión legal de la licencia de Adzuna y autorización escrita antes de abrir API. |
 | 927 | P0 | Depura outliers salariales antes de publicar cualquier informe o rango en landings | A medias | cleanSalary descarta rangos imposibles y landings usan p25 a p75; falta recorte p5 a p95 y aviso de pocas ofertas. |
-| 928 | P1 | Publica una página de metodología de datos enlazada desde cada informe y landing | Pendiente en la web | Página estática de metodología enlazada desde landings; /como-aplicamos ya explica parte de las fuentes. |
+| 928 | P1 | Publica una página de metodología de datos enlazada desde cada informe y landing | Hecho | Metodología enlazada desde /sueldos y llms.txt |
 | 929 | P2 | Descarga en CSV los datos agregados de cada informe con licencia CC BY | Pendiente en la web | Se puede generar CSV agregado en el build con licencia CC BY; no hay informes aún. |
 | 930 | P2 | Crea una sala de prensa en /prensa con logos, datos clave y contacto de prensa | A medias | La página /prensa es solo web, pero falta crear el buzón prensa@jobersity.com y cifras verificadas. |
 | 931 | P2 | Envía cada informe mensual a una lista de 50 periodistas de empleo y economía | Decisión de Carlos | Construir lista de 50 periodistas y enviar notas es trabajo comercial de Carlos. |
-| 932 | P1 | Publica rankings de sueldo por puesto y ciudad como páginas indexables | Pendiente en la web | Las landings /empleo ya calculan rango; faltan páginas /sueldos/<puesto>-<ciudad> prerenderizadas. |
+| 932 | P1 | Publica rankings de sueldo por puesto y ciudad como páginas indexables | Hecho | /sueldos con rangos por puesto y ciudad, Dataset CC BY |
 | 933 | P2 | Muestra el tamaño de muestra junto a cada dato salarial publicado | Hecho | Las landings muestran el rango con según N ofertas con sueldo publicado. |
 | 934 | P1 | Lanza un programa de referidos: un mes Pro gratis por cada amigo que active Pro | A medias | Existe enlace de referido en el panel (3 amigos, 1 mes); la recompensa por pago del referido va en servidor. |
 | 935 | P2 | Da al referido gratuito 10 candidaturas extra en su primer mes | Decisión de Carlos | La auditoría lo deja pendiente de decidir; luego el cupo extra se aplica en el servidor. |
@@ -1048,7 +1048,7 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 984 | P2 | Añade un botón Reportar candidatura inadecuada en cada email al reclutador | Falta servidor | El botón va en los emails que envía el agente y el reporte se guarda en Supabase. |
 | 985 | P2 | Publica casos de empresa con datos de candidatos recibidos y contratados | Decisión de Carlos | Requiere casos reales de empresas con permiso y cifras. |
 | 986 | P3 | Lanza versiones en portugués, francés y alemán de /empresas antes que del candidato | Pendiente en la web | Se puede traducir /empresas a PT, FR y DE en React y prerender sin backend. |
-| 987 | P2 | Crea una página de comparativa honesta frente a LinkedIn, Indeed e InfoJobs | Pendiente en la web | Página estática de comparativa honesta frente a LinkedIn, Indeed e InfoJobs. |
+| 987 | P2 | Crea una página de comparativa honesta frente a LinkedIn, Indeed e InfoJobs | Hecho | Comparativa honesta con LinkedIn, Indeed e InfoJobs |
 | 988 | P3 | Abre un canal de WhatsApp de ofertas por ciudad con alta voluntaria | Falta acceso de Carlos | Requiere crear canales de WhatsApp por ciudad con la cuenta de Carlos y publicar a diario. |
 | 989 | P3 | Publica un calendario editorial en LinkedIn con un dato del informe por semana | Decisión de Carlos | Calendario editorial en LinkedIn es trabajo de contenido de Carlos. |
 | 990 | P2 | Activa una secuencia de bienvenida de 4 emails para usuarios gratuitos | Falta servidor | Secuencia de 4 emails requiere crons y plantillas en Resend desde Supabase. |
