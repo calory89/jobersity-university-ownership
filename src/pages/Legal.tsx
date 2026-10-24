@@ -11,7 +11,7 @@ type Body = { title: string; updated: string; body: [string, string][] };
 
 const COMPANY_ES = "Equinox Investment Group LLC, 30 N Gould St Ste N, Sheridan, WY 82801, EE. UU.";
 const COMPANY_EN = "Equinox Investment Group LLC, 30 N Gould St Ste N, Sheridan, WY 82801, USA";
-const UPDATED = "2026-10-23";
+const UPDATED = "2026-10-24";
 
 const DOCS: Record<Doc, Record<Lang, Body>> = {
   privacy: {
@@ -19,6 +19,7 @@ const DOCS: Record<Doc, Record<Lang, Body>> = {
       title: "Política de privacidad",
       updated: UPDATED,
       body: [
+        ["En resumen", "1) Usamos tu CV y tus preferencias solo para buscarte trabajo y aplicar por ti si lo activas. 2) Solo enviamos tu CV adaptado y tus datos de contacto a las empresas a las que aplicas. 3) No vendemos tus datos. 4) Puedes borrar tu cuenta y todo lo que tenemos desde tu panel. 5) Para cualquier duda o derecho, escribe a hello@jobersity.com."],
         ["Quiénes somos", `Jobersity (jobersity.com) es un servicio de ${COMPANY_ES}, que busca ofertas de empleo y aplica a ellas en nombre de sus usuarios. Somos los responsables del tratamiento de tus datos. Contacto: ${CONFIG.contactEmail}.`],
         ["Qué datos tratamos", "Tu CV o el texto o la URL de tu perfil de LinkedIn, tu nombre, tu email, tu WhatsApp, tus preferencias (puesto, nivel, idiomas, remoto o ciudades, sueldo mínimo), tu idioma y país aproximado, la página desde la que llegaste, las ofertas que marcas y las candidaturas y entrevistas que registras en tu panel."],
         ["Para qué los usamos", "Para buscarte ofertas que encajen contigo, preparar con IA un CV y una carta para cada una, enviar tu candidatura a las empresas si lo activas, avisarte cuando una empresa quiera entrevistarte y darte el asistente de IA. Base legal: el contrato del servicio que nos pides (art. 6.1.b RGPD) y tu consentimiento para enviar candidaturas en tu nombre (art. 6.1.a), que puedes retirar en tu panel con «Pausar candidaturas»."],
@@ -29,6 +30,7 @@ const DOCS: Record<Doc, Record<Lang, Body>> = {
         ["Cuánto tiempo", "Mientras tengas el servicio activo. Puedes borrar tu cuenta y todos tus datos tú mismo desde tu panel («Borrar mi cuenta y todos mis datos») o pedírnoslo por email; lo hacemos en un máximo de 30 días. Las candidaturas que ya enviamos a una empresa quedan en sus sistemas: puedes pedirles a ellas que las borren."],
         ["Tus derechos", `Puedes pedir acceso, rectificación, borrado, limitación, oposición o portabilidad de tus datos, y retirar tu consentimiento en cualquier momento, escribiendo a ${CONFIG.contactEmail}. Si no estás satisfecho, puedes reclamar ante la autoridad de protección de datos de tu país (en España, la AEPD: aepd.es).`],
         ["Si eres una empresa que ha recibido una candidatura", `Las candidaturas que enviamos son de personas reales que nos han pedido y autorizado expresamente a enviarlas. Si no quieres recibir más candidaturas a través de Jobersity, escríbenos a ${CONFIG.contactEmail} y dejaremos de enviarlas a tu empresa.`],
+        ["Residentes en California", "No vendemos tus datos personales. Si aceptas las cookies de publicidad, podemos compartir datos de navegación con proveedores de publicidad para medir campañas; puedes negarte en cualquier momento en «Preferencias de cookies», y respetamos la señal Global Privacy Control de tu navegador como una negativa. Puedes pedir saber, corregir o borrar tus datos escribiendo a hello@jobersity.com; no te trataremos de forma distinta por ejercer estos derechos."],
         ["Edad mínima", "Jobersity es para personas de 16 años o más."],
       ],
     },
@@ -36,6 +38,7 @@ const DOCS: Record<Doc, Record<Lang, Body>> = {
       title: "Privacy policy",
       updated: UPDATED,
       body: [
+        ["In short", "1) We use your CV and preferences only to find you jobs and apply for you if you turn that on. 2) We only send your tailored CV and contact details to the companies you apply to. 3) We don't sell your data. 4) You can delete your account and everything we hold from your dashboard. 5) For any question or right, email hello@jobersity.com."],
         ["Who we are", `Jobersity (jobersity.com) is a service of ${COMPANY_EN}, that finds job openings and applies to them on behalf of its users. We are the controller of your data. Contact: ${CONFIG.contactEmail}.`],
         ["What data we process", "Your CV or the text or URL of your LinkedIn profile, your name, email, WhatsApp, your preferences (role, level, languages, remote or cities, minimum salary), your language and approximate country, the page you came from, the jobs you mark and the applications and interviews you record in your dashboard."],
         ["Why", "To find jobs that fit you, prepare an AI-tailored CV and cover letter for each one, send your application to companies if you turn that on, tell you when a company wants to interview you and provide the AI assistant. Legal basis: the service contract you request (Art. 6(1)(b) GDPR) and your consent to send applications on your behalf (Art. 6(1)(a)), which you can withdraw in your dashboard with “Pause applications”."],
@@ -46,6 +49,7 @@ const DOCS: Record<Doc, Record<Lang, Body>> = {
         ["How long", "While your service is active. You can delete your account and all your data yourself from your dashboard (“Delete my account and all my data”) or ask us by email; we do it within 30 days. Applications already sent to a company stay in their systems: you can ask them to delete them."],
         ["Your rights", `You can request access, correction, deletion, restriction, objection or portability, and withdraw your consent anytime, by emailing ${CONFIG.contactEmail}. You can also complain to your country's data protection authority.`],
         ["If you're a company that received an application", `The applications we send come from real people who have asked and explicitly authorised us to send them. If you don't want to receive more applications through Jobersity, email ${CONFIG.contactEmail} and we'll stop sending them to your company.`],
+        ["California residents", "We don't sell your personal information. If you accept advertising cookies, we may share browsing data with advertising providers to measure campaigns; you can opt out anytime in “Cookie preferences”, and we treat your browser's Global Privacy Control signal as an opt-out. You can ask to know, correct or delete your data by emailing hello@jobersity.com; we won't treat you differently for exercising these rights."],
         ["Minimum age", "Jobersity is for people aged 16 or over."],
       ],
     },
@@ -63,6 +67,7 @@ const DOCS: Record<Doc, Record<Lang, Body>> = {
         ["Desistimiento", "Si eres consumidor en la Unión Europea, tienes 14 días desde la contratación para desistir sin dar explicaciones. Si nos pides empezar a prestar el servicio durante ese plazo, al desistir pagarás solo la parte proporcional a lo ya prestado."],
         ["Asistente de IA", `Los textos que prepara la IA (cartas, CV adaptado, mensajes, guiones) son propuestas: revísalos antes de usarlos. El plan gratuito incluye ${CONFIG.freeAiPerDay} usos al día y el Pro ${CONFIG.proAiPerDay}. Cada documento que pides cuenta como un uso; volver a ver uno ya generado no cuenta.`],
         ["Tu información", "Debes darnos información veraz y tener al menos 16 años. La IA reordena y reescribe lo que pone tu CV, pero no añade experiencia que no tengas. Si tu CV contiene datos falsos, podemos dejar de prestarte el servicio."],
+        ["Consumidores", "Si eres consumidor y resides en la Unión Europea o en el Reino Unido, mantienes la protección de las normas imperativas de tu país de residencia y puedes reclamar ante sus tribunales."],
         ["Titular y contacto", `${COMPANY_ES} · ${CONFIG.contactEmail}`],
       ],
     },
@@ -78,6 +83,7 @@ const DOCS: Record<Doc, Record<Lang, Body>> = {
         ["Right of withdrawal", "If you're a consumer in the European Union, you have 14 days from purchase to withdraw without giving a reason. If you ask us to start the service within that period, you'll only pay for the part already provided."],
         ["AI assistant", `Texts drafted by the AI (letters, tailored CV, messages, scripts) are suggestions: review them before using them. The free plan includes ${CONFIG.freeAiPerDay} uses a day and Pro ${CONFIG.proAiPerDay}. Each document you request counts as one use; viewing one already generated doesn't.`],
         ["Your information", "You must give us truthful information and be at least 16. Our AI reorders and rewrites what's in your CV but doesn't add experience you don't have. If your CV contains false data, we may stop providing the service."],
+        ["Consumers", "If you're a consumer living in the European Union or the United Kingdom, you keep the protection of the mandatory laws of your country of residence and can bring claims before its courts."],
         ["Owner and contact", `${COMPANY_EN} · ${CONFIG.contactEmail}`],
       ],
     },

@@ -7,6 +7,7 @@ import { Shell, CopyText, RED, INK, MUTED, LINE } from "@/components/Site";
 import { setMeta, SITE } from "@/lib/seo";
 import { rankJobs, offerSnippet, levelOf, annualSalary, remoteScope, requirements, roleMatcher, type Level } from "@/lib/clean";
 import { savedIds, markSeen, toggleSaved } from "@/lib/saved";
+import { interviewQuestions, introVariant } from "@/lib/roles";
 import { altFor, OLD_SLUGS } from "@/lib/seo-pages";
 import { CONFIG } from "@/config";
 import type { Lang } from "@/lib/i18n";
@@ -428,8 +429,16 @@ function JobSearchPageInner({ lang, slug }: { lang: Lang; slug: string }) {
         {jobs === null
           ? es ? "Buscando ofertas…" : "Finding jobs…"
           : es
-            ? `${fresh.length} ofertas publicadas en las últimas semanas, las más recientes primero.${remoteShare ? ` El ${remoteShare} % permite trabajar en remoto.` : ""}${companies.length ? ` Empresas que más contratan: ${companies.join(", ")}.` : ""}`
-            : `${fresh.length} jobs posted in recent weeks, newest first.${remoteShare ? ` ${remoteShare}% allow remote work.` : ""}${companies.length ? ` Hiring the most: ${companies.join(", ")}.` : ""}`}
+            ? [
+                `${fresh.length} ofertas publicadas en las últimas semanas, las más recientes primero.`,
+                `Hoy hay ${fresh.length} ofertas abiertas de ${page.role}${page.city ? ` en ${page.city}` : ""} de los últimos 45 días.`,
+                `Ahora mismo se buscan perfiles de ${page.role}${page.city ? ` en ${page.city}` : ""}: ${fresh.length} ofertas recientes.`,
+              ][introVariant(slug)] + `${remoteShare ? ` El ${remoteShare} % permite trabajar en remoto.` : ""}${companies.length ? ` Empresas que más contratan: ${companies.join(", ")}.` : ""}`
+            : [
+                `${fresh.length} jobs posted in recent weeks, newest first.`,
+                `${fresh.length} open ${page.role} roles${page.city ? ` in ${page.city}` : ""} from the last 45 days.`,
+                `${page.role}${page.city ? ` in ${page.city}` : ""} is hiring right now: ${fresh.length} recent jobs.`,
+              ][introVariant(slug)] + `${remoteShare ? ` ${remoteShare}% allow remote work.` : ""}${companies.length ? ` Hiring the most: ${companies.join(", ")}.` : ""}`}
       </p>
       <p className="mt-1 text-xs" style={{ color: MUTED }}>{es ? `Actualizado el ${today}` : `Updated ${today}`}</p>
       {sal && (
@@ -552,6 +561,14 @@ function JobSearchPageInner({ lang, slug }: { lang: Lang; slug: string }) {
               </details>
             ))}
           </div>
+        </section>
+      )}
+
+      {interviewQuestions(page.role, lang).length > 0 && (
+        <section className="mt-10">
+          <h2 className="text-xl font-extrabold">{es ? `Preguntas de entrevista habituales para ${page.role}` : `Common ${page.role} interview questions`}</h2>
+          <ul className="mt-3 list-disc space-y-1.5 pl-5" style={{ color: "#374151" }}>{interviewQuestions(page.role, lang).map((q) => <li key={q}>{q}</li>)}</ul>
+          <Link to={es ? "/guias/preguntas-entrevista-de-trabajo" : "/guides/job-interview-questions"} className="mt-2 inline-block text-sm font-bold underline" style={{ color: MUTED }}>{es ? "Cómo preparar las respuestas" : "How to prepare your answers"}</Link>
         </section>
       )}
 

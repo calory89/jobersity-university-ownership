@@ -959,6 +959,20 @@ export default function Index({ forced }: { forced?: Lang }) {
             </div>
           ))}
         </div>
+        <figure className="mx-auto mt-10 max-w-2xl rounded-2xl border bg-white p-5 shadow-sm" style={{ borderColor: LINE }}>
+          <figcaption className="text-xs font-extrabold uppercase tracking-widest" style={{ color: RED_DARK }}>{lang === "es" ? "Ejemplo: así le llega tu candidatura a la empresa" : "Example: how your application reaches the company"}</figcaption>
+          <div className="mt-3 space-y-1 border-b pb-3 text-sm" style={{ borderColor: LINE }}>
+            <p><span style={{ color: MUTED }}>{lang === "es" ? "Asunto:" : "Subject:"}</span> <b>{lang === "es" ? "Candidatura a Técnica de marketing digital · Laura Gómez" : "Application for Digital Marketing Specialist · Laura Gómez"}</b></p>
+          </div>
+          <div className="mt-3 space-y-2 text-[15px] leading-relaxed" style={{ color: "#374151" }}>
+            <p>{lang === "es" ? "Hola, Marta:" : "Hi Marta,"}</p>
+            <p>{lang === "es" ? "Os escribo por la oferta de Técnica de marketing digital. Llevo 4 años en campañas de pago y SEO para ecommerce; en el último año reduje el coste por cliente un 22 % reorganizando las campañas de Google Ads." : "I'm writing about the Digital Marketing Specialist role. I've spent 4 years on paid and SEO campaigns for ecommerce; last year I cut cost per customer by 22% by restructuring our Google Ads campaigns."}</p>
+            <p>{lang === "es" ? "Adjunto mi CV, adaptado a lo que pedís en la oferta. ¿Os encaja hablar esta semana?" : "My CV is attached, tailored to what the role asks for. Could we talk this week?"}</p>
+            <p>Laura</p>
+          </div>
+          <p className="mt-3 inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-semibold" style={{ background: "#F3F4F6" }}>📎 {lang === "es" ? "CV_Laura_Gomez_Marketing_digital.pdf" : "CV_Laura_Gomez_Digital_Marketing.pdf"}</p>
+          <p className="mt-3 text-xs" style={{ color: MUTED }}>{lang === "es" ? "Persona y empresa inventadas para el ejemplo. Cada carta sale solo de lo que pone tu CV." : "Person and company made up for this example. Each letter only uses what's in your CV."}</p>
+        </figure>
       </section>
 
       {/* COMPARATIVA */}

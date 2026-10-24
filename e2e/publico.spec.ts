@@ -41,7 +41,7 @@ test("ficha de oferta: título y botón de aplicar", async ({ page }) => {
   await first.waitFor({ timeout: 20_000 });
   await first.click();
   await expect(page.locator("h1")).toBeVisible();
-  await expect(page.getByRole("link", { name: /Que mi agente aplique/ }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /Que mi agente aplique|Let my agent apply/ }).first()).toBeVisible();
   await axe(page);
 });
 

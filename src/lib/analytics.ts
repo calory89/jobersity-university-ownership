@@ -14,7 +14,10 @@ export const hasTrackers = () => Boolean(CONFIG.ga4Id || CONFIG.adsId || CONFIG.
 export function getConsent(): Consent | null {
   try {
     const c = JSON.parse(localStorage.getItem(KEY) || "null") as Consent | null;
-    return c && c.v === VERSION ? c : null;
+    if (!c || c.v !== VERSION) return null;
+    // Global Privacy Control: si el navegador pide no compartir datos, la publicidad queda desactivada
+    const gpc = typeof navigator !== "undefined" && (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl === true;
+    return gpc ? { ...c, ads: false } : c;
   } catch {
     return null;
   }

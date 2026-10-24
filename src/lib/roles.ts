@@ -1,0 +1,35 @@
+// Preguntas de entrevista habituales por familia de puesto, para las páginas de empleo (ES/EN).
+// Sin dependencias: lo usan la app y el prerender.
+const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+
+type Fam = { re: RegExp; es: string[]; en: string[] };
+const FAMS: Fam[] = [
+  { re: /marketing|seo|content|growth|brand/, es: ["¿Qué campaña has llevado y qué resultado tuvo, con números?", "¿Cómo repartirías un presupuesto pequeño entre canales?", "¿Qué métricas miras cada semana y por qué?"], en: ["Which campaign have you run and what did it deliver, in numbers?", "How would you split a small budget across channels?", "Which metrics do you check every week and why?"] },
+  { re: /venta|sales|comercial|account|dependient|customer success/, es: ["Véndeme este producto en dos minutos.", "¿Cómo gestionas una objeción de precio?", "¿Cuál ha sido tu mejor mes y qué hiciste distinto?"], en: ["Sell me this product in two minutes.", "How do you handle a price objection?", "What was your best month and what did you do differently?"] },
+  { re: /desarroll|developer|software|engineer|frontend|backend|full stack|devops|programad/, es: ["Cuéntame un fallo difícil que hayas depurado y cómo lo encontraste.", "¿Cómo decides entre una solución rápida y una bien hecha?", "Explica una decisión técnica de tu último proyecto y qué cambiarías."], en: ["Tell me about a hard bug you tracked down and how you found it.", "How do you choose between a quick fix and a proper solution?", "Explain a technical decision on your last project and what you'd change."] },
+  { re: /atencion al cliente|customer support|soporte|support|recepcion/, es: ["¿Cómo calmas a un cliente muy enfadado?", "¿Qué haces si no sabes la respuesta a una consulta?", "Cuéntame una vez que resolviste un problema que no era de tu área."], en: ["How do you calm down a very angry customer?", "What do you do if you don't know the answer?", "Tell me about a time you solved a problem outside your area."] },
+  { re: /camarer|waiter|cociner|chef|hosteler|barista/, es: ["¿Cómo te organizas en un servicio con la sala llena?", "¿Qué haces si un cliente se queja de un plato?", "¿Qué disponibilidad de turnos y fines de semana tienes?"], en: ["How do you organise yourself during a full service?", "What do you do if a guest complains about a dish?", "What shift and weekend availability do you have?"] },
+  { re: /disen|design|ux|ui/, es: ["Enséñame un proyecto de tu portfolio y explícame el proceso, no solo el resultado.", "¿Cómo defiendes una decisión de diseño ante alguien que no está de acuerdo?", "¿Cómo validas un diseño con usuarios?"], en: ["Walk me through a portfolio project: the process, not just the result.", "How do you defend a design decision when someone disagrees?", "How do you validate a design with users?"] },
+  { re: /administrativ|admin|office|asistente|assistant/, es: ["¿Cómo priorizas cuando te llegan varias urgencias a la vez?", "¿Qué herramientas de oficina dominas y para qué las usas?", "Cuéntame un proceso que hayas ordenado o mejorado."], en: ["How do you prioritise when several urgent tasks land at once?", "Which office tools do you know well and what for?", "Tell me about a process you organised or improved."] },
+  { re: /data|datos|analyst|analista|scien|machine learning/, es: ["Cuéntame un análisis que cambió una decisión de negocio.", "¿Cómo detectas que unos datos están mal?", "Explica un resultado técnico a alguien sin formación técnica."], en: ["Tell me about an analysis that changed a business decision.", "How do you spot that data is wrong?", "Explain a technical result to someone non-technical."] },
+  { re: /recursos humanos|rrhh|\bhr\b|recruit|reclut|talent/, es: ["¿Cómo reduces el tiempo de contratación sin bajar la calidad?", "¿Cómo gestionas un conflicto entre un empleado y su responsable?", "¿Qué indicadores de personas sigues?"], en: ["How do you cut time-to-hire without lowering quality?", "How do you handle a conflict between an employee and their manager?", "Which people metrics do you track?"] },
+  { re: /contab|account|financ|fiscal|tax|auditor/, es: ["¿Cómo preparas un cierre mensual?", "Cuéntame un error contable que detectaste y cómo lo corregiste.", "¿Qué programas contables o ERP has usado?"], en: ["How do you prepare a month-end close?", "Tell me about an accounting error you caught and how you fixed it.", "Which accounting software or ERP have you used?"] },
+  { re: /enfermer|nurse|sanitari|auxiliar de enfermer|care/, es: ["¿Cómo priorizas pacientes cuando todos te necesitan a la vez?", "Cuéntame una situación difícil con un familiar y cómo la llevaste.", "¿Qué turnos puedes cubrir y qué experiencia tienes en cada servicio?"], en: ["How do you prioritise patients when everyone needs you at once?", "Tell me about a difficult situation with a relative and how you handled it.", "Which shifts can you cover and which wards have you worked on?"] },
+  { re: /logist|almacen|warehouse|conductor|driver|transport/, es: ["¿Cómo te aseguras de que un pedido sale sin errores?", "¿Qué carnés o certificados tienes (carretilla, conducir)?", "¿Cómo actúas ante un retraso que afecta a un cliente?"], en: ["How do you make sure an order ships without errors?", "Which licences or certificates do you hold (forklift, driving)?", "What do you do when a delay affects a customer?"] },
+  { re: /product|project|proyect|scrum/, es: ["¿Cómo decides qué entra en la siguiente versión y qué no?", "Cuéntame un proyecto que se torció y cómo lo reconduciste.", "¿Cómo mides si una funcionalidad ha funcionado?"], en: ["How do you decide what goes into the next release and what doesn't?", "Tell me about a project that went off track and how you recovered it.", "How do you measure whether a feature worked?"] },
+  { re: /profesor|teacher|docente|tutor/, es: ["¿Cómo adaptas una clase a alumnos con niveles muy distintos?", "¿Cómo gestionas un problema de convivencia en el aula?", "¿Cómo evalúas si un alumno ha aprendido?"], en: ["How do you adapt a lesson for students at very different levels?", "How do you handle a behaviour problem in class?", "How do you check whether a student has learned?"] },
+  { re: /ingenier|electric|mecanic|tecnic|mantenimiento|maintenance/, es: ["Cuéntame una avería o problema técnico que resolviste y cómo.", "¿Qué normativa de seguridad aplicas en tu trabajo diario?", "¿Qué certificaciones o carnés profesionales tienes?"], en: ["Tell me about a fault or technical problem you solved and how.", "Which safety rules do you apply day to day?", "Which professional certifications or licences do you hold?"] },
+];
+
+export function interviewQuestions(role: string, lang: "es" | "en"): string[] {
+  const n = norm(role);
+  const f = FAMS.find((x) => x.re.test(n));
+  return f ? f[lang] : [];
+}
+
+// Variantes de la frase de introducción para que las páginas no repitan el mismo texto
+export function introVariant(seed: string): number {
+  let h = 0;
+  for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return h % 3;
+}

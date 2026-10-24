@@ -273,6 +273,17 @@ export function CvScore({ forced }: { forced?: Lang }) {
           ))}
         </div>
       </div>
+      <section className="mx-auto mt-14 max-w-3xl">
+        <h2 className="text-2xl font-extrabold">{es ? "Qué mira la nota de tu CV" : "What your CV score looks at"}</h2>
+        <ul className="mt-3 list-disc space-y-1.5 pl-5" style={{ color: "#374151" }}>
+          {(es
+            ? ["Claridad en los primeros segundos: titular, resumen y puesto que buscas.", "Logros con cifras frente a listas de tareas.", "Palabras clave de los puestos que buscas, tal como las escriben las ofertas.", "Formato legible para los programas de selección (ATS): texto seleccionable, secciones claras, sin tablas complejas.", "Longitud, huecos sin explicar, faltas y datos de contacto."]
+            : ["Clarity in the first seconds: headline, summary and the role you want.", "Achievements with numbers versus task lists.", "Keywords from the roles you want, as job ads write them.", "A format applicant tracking systems (ATS) can read: selectable text, clear sections, no complex tables.", "Length, unexplained gaps, typos and contact details."]
+          ).map((x) => <li key={x}>{x}</li>)}
+        </ul>
+        <p className="mt-3 text-sm" style={{ color: MUTED }}>{es ? "La nota es una guía para mejorar, no un juicio sobre ti. Si subes el mismo CV, la IA puede variar unos puntos; fíjate sobre todo en los cambios que propone." : "The score is a guide to improve, not a judgement of you. The same CV can vary by a few points; focus on the changes it suggests."}</p>
+        <Link to={es ? "/guias/como-hacer-un-cv" : "/guides/how-to-write-a-cv"} className="mt-3 inline-block font-bold underline">{es ? "Guía: cómo hacer un CV que consiga entrevistas" : "Guide: how to write a CV that gets interviews"}</Link>
+      </section>
     </Shell>
   );
 }

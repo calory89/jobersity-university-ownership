@@ -108,6 +108,7 @@ async function main() {
   const { T } = await loadTs("src/lib/i18n.ts");
   const { SEO_PAGES, OLD_SLUGS, altFor, COUNTRIES, countryPath, pagesFor } = await loadTs("src/lib/seo-pages.ts");
   const { rankJobs, annualSalary } = await loadTs("src/lib/clean.ts");
+  const { interviewQuestions } = await loadTs("src/lib/roles.ts");
   const { CONFIG } = await loadTs("src/config.ts");
   const jb = await fs.readFile(path.join(ROOT, "src/lib/jb.ts"), "utf8");
   rpc.cfg = { SB_URL: jb.match(/SB_URL = "([^"]+)"/)[1], SB_ANON: jb.match(/"(eyJ[^"]+)"/)[1] };
@@ -195,6 +196,7 @@ async function main() {
       `<p>${esc(desc)}</p>`,
       cta(p.l, p.role),
       list ? `<ul>${list}</ul>` : "",
+      interviewQuestions(p.role, p.l).length ? `<h2>${es ? `Preguntas de entrevista habituales para ${esc(p.role)}` : `Common ${esc(p.role)} interview questions`}</h2><ul>${interviewQuestions(p.role, p.l).map((q) => `<li>${esc(q)}</li>`).join("")}</ul>` : "",
       related ? `<h2>${es ? "Búsquedas relacionadas" : "Related searches"}</h2><p>${related}</p>` : "",
     ].join("\n");
     const ld = {
@@ -303,8 +305,10 @@ async function main() {
   ];
   for (const [pes, pen, tes, ten, des, den, lm] of statics) {
     const alt = { es: pes, en: pen, "x-default": pes };
-    await write(pes, page(tpl, { lang: "es", title: tes, desc: des, path: pes, alt, body: `${nav("es")}<h1>${esc(tes.split(" | ")[0].split(" · ")[0])}</h1><p>${esc(des)}</p>${cta("es")}` }));
-    await write(pen, page(tpl, { lang: "en", title: ten, desc: den, path: pen, alt, body: `${nav("en")}<h1>${esc(ten.split(" | ")[0].split(" · ")[0])}</h1><p>${esc(den)}</p>${cta("en")}` }));
+    const extraEs = pes === "/nota-cv" ? "<h2>Qué mira la nota de tu CV</h2><ul><li>Claridad en los primeros segundos: titular, resumen y puesto que buscas.</li><li>Logros con cifras frente a listas de tareas.</li><li>Palabras clave de los puestos que buscas.</li><li>Formato legible para los programas de selección (ATS).</li><li>Longitud, huecos sin explicar, faltas y datos de contacto.</li></ul>" : "";
+    const extraEn = pen === "/cv-score" ? "<h2>What your CV score looks at</h2><ul><li>Clarity in the first seconds: headline, summary and target role.</li><li>Achievements with numbers versus task lists.</li><li>Keywords from the roles you want.</li><li>A format applicant tracking systems (ATS) can read.</li><li>Length, gaps, typos and contact details.</li></ul>" : "";
+    await write(pes, page(tpl, { lang: "es", title: tes, desc: des, path: pes, alt, body: `${nav("es")}<h1>${esc(tes.split(" | ")[0].split(" · ")[0])}</h1><p>${esc(des)}</p>${extraEs}${cta("es")}` }));
+    await write(pen, page(tpl, { lang: "en", title: ten, desc: den, path: pen, alt, body: `${nav("en")}<h1>${esc(ten.split(" | ")[0].split(" · ")[0])}</h1><p>${esc(den)}</p>${extraEn}${cta("en")}` }));
     add(pes, lm, alt);
     add(pen, lm, alt);
   }

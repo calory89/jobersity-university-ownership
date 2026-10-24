@@ -24,6 +24,20 @@ export function ago(iso: string | null, lang: Lang): string {
   return d <= 0 ? "today" : d === 1 ? "1 day ago" : `${d} days ago`;
 }
 
+// Inicial de la empresa con un color estable (no hay logos fiables para todas)
+const MARK_COLORS = ["#1D4ED8", "#047857", "#7C3AED", "#B45309", "#BE185D", "#0E7490", "#4D7C0F", "#9F1239"];
+export function CompanyMark({ name }: { name: string }) {
+  const n = (name || "?").replace(/[^A-Za-zÀ-ÿ0-9 ]/g, "").trim();
+  const letters = n.split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
+  let h = 0;
+  for (const c of n) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return (
+    <span aria-hidden className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[13px] font-extrabold text-white" style={{ background: MARK_COLORS[h % MARK_COLORS.length] }}>
+      {letters}
+    </span>
+  );
+}
+
 export function JobRow({ j, lang }: { j: PubJob; lang: Lang }) {
   const es = lang === "es";
   const [saved, setSaved] = useState(() => savedIds().has(j.id));
@@ -33,7 +47,10 @@ export function JobRow({ j, lang }: { j: PubJob; lang: Lang }) {
   const inner = (
     <>
       <div className="flex items-start justify-between gap-3">
-        <b className="min-w-0 text-[15px] leading-snug" style={seen ? { color: "#4B5563" } : undefined}>{j.title}</b>
+        <span className="flex min-w-0 items-start gap-3">
+          <CompanyMark name={j.company} />
+          <b className="min-w-0 text-[15px] leading-snug" style={seen ? { color: "#4B5563" } : undefined}>{j.title}</b>
+        </span>
         <span className="flex shrink-0 items-center gap-1.5">
           {fresh && <span className="whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-bold" style={{ background: SOFT, color: RED_DARK }}>{es ? "Nueva" : "New"}</span>}
           {seen && <span className="whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold" style={{ background: "#F3F4F6", color: MUTED }}>{es ? "Vista" : "Seen"}</span>}
