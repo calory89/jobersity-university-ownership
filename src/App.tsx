@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useLocation, useNavigationType } from "react-router-dom";
 import { lazy, Suspense, useEffect, useRef } from "react";
 import Index from "./pages/Index";
 import ConsentBanner from "./components/ConsentBanner";
@@ -28,19 +28,47 @@ function Bootcamp() {
   return null;
 }
 
-// Mide cada cambio de página y vuelve arriba al navegar (salvo enlaces con #ancla)
+// Mide cada cambio de página. Al navegar sube arriba; al volver atrás recupera la posición del listado.
 function RouteEffects() {
   const loc = useLocation();
+  const nav = useNavigationType();
   const first = useRef(true);
+  useEffect(() => {
+    const save = () => {
+      try {
+        sessionStorage.setItem(`jb_scroll_${loc.key}`, String(window.scrollY));
+      } catch {
+        /* nada */
+      }
+    };
+    window.addEventListener("scroll", save, { passive: true });
+    return () => window.removeEventListener("scroll", save);
+  }, [loc.key]);
   useEffect(() => {
     if (first.current) {
       first.current = false;
       return;
     }
-    if (!loc.hash) window.scrollTo(0, 0);
+    if (nav === "POP") {
+      let y = 0;
+      try {
+        y = Number(sessionStorage.getItem(`jb_scroll_${loc.key}`) || 0);
+      } catch {
+        /* nada */
+      }
+      if (y > 0) {
+        // la lista se carga después: se reintenta hasta que la página es lo bastante alta
+        let n = 0;
+        const go = () => {
+          if (document.body.scrollHeight >= y + window.innerHeight || n++ > 20) window.scrollTo(0, y);
+          else setTimeout(go, 100);
+        };
+        go();
+      }
+    } else if (!loc.hash) window.scrollTo(0, 0);
     const t = setTimeout(() => pageView(loc.pathname + loc.search), 300);
     return () => clearTimeout(t);
-  }, [loc.pathname, loc.search, loc.hash]);
+  }, [loc.pathname, loc.search, loc.hash, loc.key, nav]);
   return null;
 }
 

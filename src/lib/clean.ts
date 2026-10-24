@@ -115,3 +115,63 @@ export function offerSnippet(desc: string, max = 150): string {
   const cut = s.slice(0, max);
   return cut.slice(0, Math.max(cut.lastIndexOf(" "), max - 20)).replace(/[,;:\s]+$/, "") + "…";
 }
+
+// Nivel deducido del título (las fuentes no lo traen como dato)
+export type Level = "intern" | "junior" | "mid" | "senior" | "lead";
+export function levelOf(title: string): Level {
+  const t = norm(title);
+  if (/\b(intern|internship|becari|practicas|prácticas|trainee|apprentice|aprendiz|werkstudent|stage)\b/.test(t)) return "intern";
+  if (/\b(head|director|directora|vp|chief|lead|principal|jefe|jefa|manager|responsable|gerente)\b/.test(t)) return "lead";
+  if (/\b(senior|sr\.?|experto|experta|expert|staff)\b/.test(t)) return "senior";
+  if (/\b(junior|jr\.?|entry|graduate|sin experiencia|ayudante|auxiliar|assistant)\b/.test(t)) return "junior";
+  return "mid";
+}
+
+// Sueldo pasado a anual bruto en su moneda; null si no se puede leer con seguridad
+export function annualSalary(raw: string | null): { cur: string; lo: number; hi: number } | null {
+  const ok = cleanSalary(raw);
+  if (!ok) return null;
+  const s = ok.replace(/\./g, "").replace(/,(\d{3})/g, "$1");
+  const nums = (s.match(/\d{2,7}/g) || []).map(Number).filter((n) => n > 0);
+  const cur = (s.match(/\b(EUR|USD|GBP|MXN|ARS|COP|CHF|DKK|SEK|PLN|CAD|AUD|CLP|PEN|BRL)\b/i)?.[1] || (s.includes("€") ? "EUR" : s.includes("$") ? "USD" : s.includes("£") ? "GBP" : "")).toUpperCase();
+  if (!nums.length || !cur) return null;
+  const k = /hora|hour|\/h\b/i.test(s) ? 1760 : /d[ií]a|day/i.test(s) ? 220 : /semana|week/i.test(s) ? 46 : /mes|month/i.test(s) ? 12 : 1;
+  const lo = Math.min(...nums) * k;
+  const hi = Math.max(...nums) * k;
+  if (hi < 3000) return null;
+  return { cur, lo, hi };
+}
+
+// "Remote" sin país = remoto mundial; con país o región = remoto solo desde allí
+export function remoteScope(location: string, remote: boolean): "world" | "region" | null {
+  if (!remote) return null;
+  const l = norm(location || "");
+  if (!l || /^(remote|remoto|anywhere|worldwide|global|mundial|en remoto)$/.test(l.trim())) return "world";
+  return "region";
+}
+
+// Requisitos de la descripción: "imprescindible" y "se valora", para enseñarlos arriba de la ficha
+export function requirements(desc: string): { must: string[]; nice: string[] } {
+  const lines = String(desc || "").replace(/\s+[•▪●]\s+/g, "\n• ").replace(/([.:])\s*(Requisitos|Requirements|Perfil|Se valorar[áa]|Valorable|Nice to have)(?=[\s:•])/g, "$1\n$2").split(/\n/).map((l) => l.trim()).filter(Boolean);
+  const MUST = /(^perfil\b|requisitos|bring|what you.?ll need|you will need|who you are|your skills|experience you|requirements|qualifications|what you.?ll need|what we.?re looking for|lo que buscamos|buscamos|tu perfil|your profile|about you|you have|you bring|must have|imprescindible|necesitamos|skills)/i;
+  const NICE = /(nice to have|bonus|valorable|se valorar|deseable|plus|preferred|a plus|ideally)/i;
+  const BUL = /^([•\-*·–▪●]|\d+[.)])\s+/;
+  const out = { must: [] as string[], nice: [] as string[] };
+  let mode: "" | "must" | "nice" = "";
+  for (const l of lines) {
+    const isBul = BUL.test(l);
+    if (!isBul && l.length < 80) {
+      if (NICE.test(l)) { mode = "nice"; continue; }
+      if (MUST.test(l)) { mode = "must"; continue; }
+      if (mode) mode = "";
+      continue;
+    }
+    if (mode && isBul) {
+      const t = l.replace(BUL, "").trim();
+      if (t.length > 3 && t.length < 220) out[mode].push(t);
+    }
+  }
+  out.must = out.must.slice(0, 8);
+  out.nice = out.nice.slice(0, 5);
+  return out;
+}

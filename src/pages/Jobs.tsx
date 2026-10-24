@@ -5,7 +5,8 @@ import { SEO_PAGES, SeoPage } from "@/lib/seo-pages";
 import { JobRow, ago } from "@/components/DemoSearch";
 import { Shell, CopyText, RED, INK, MUTED, LINE } from "@/components/Site";
 import { setMeta, SITE } from "@/lib/seo";
-import { rankJobs, offerSnippet } from "@/lib/clean";
+import { rankJobs, offerSnippet, levelOf, annualSalary, remoteScope, requirements, type Level } from "@/lib/clean";
+import { savedIds, markSeen, toggleSaved } from "@/lib/saved";
 import { altFor, OLD_SLUGS } from "@/lib/seo-pages";
 import { CONFIG } from "@/config";
 import type { Lang } from "@/lib/i18n";
@@ -218,7 +219,58 @@ export function JobsIndex({ lang }: { lang: Lang }) {
   );
 }
 
-type Filter = "all" | "remote" | "salary" | "week";
+type Mode = "any" | "remote" | "onsite";
+type When = "any" | "1" | "7" | "30";
+type Sort = "recent" | "pay";
+type F = { mode: Mode; when: When; level: "any" | Level; pay: boolean; minPay: number; hide: string; sort: Sort; saved: boolean };
+const F0: F = { mode: "any", when: "any", level: "any", pay: false, minPay: 0, hide: "", sort: "recent", saved: false };
+
+// Filtros en la URL (?modo=remoto&dias=7…) para poder compartir la búsqueda tal cual
+function readF(): F {
+  try {
+    const q = new URLSearchParams(window.location.search);
+    const f = { ...F0 };
+    const m = q.get("modo");
+    if (m === "remoto") f.mode = "remote";
+    if (m === "presencial") f.mode = "onsite";
+    const d = q.get("dias");
+    if (d === "1" || d === "7" || d === "30") f.when = d;
+    const n = q.get("nivel");
+    if (n && ["intern", "junior", "mid", "senior", "lead"].includes(n)) f.level = n as Level;
+    if (q.get("sueldo") === "1") f.pay = true;
+    const mp = Number(q.get("min") || 0);
+    if (mp > 0) f.minPay = mp;
+    f.hide = (q.get("sin") || "").slice(0, 80);
+    if (q.get("orden") === "sueldo") f.sort = "pay";
+    if (q.get("guardadas") === "1") f.saved = true;
+    return f;
+  } catch {
+    return F0;
+  }
+}
+function writeF(f: F) {
+  try {
+    const q = new URLSearchParams(window.location.search);
+    const set = (k: string, v: string) => (v ? q.set(k, v) : q.delete(k));
+    set("modo", f.mode === "remote" ? "remoto" : f.mode === "onsite" ? "presencial" : "");
+    set("dias", f.when === "any" ? "" : f.when);
+    set("nivel", f.level === "any" ? "" : f.level);
+    set("sueldo", f.pay ? "1" : "");
+    set("min", f.minPay ? String(f.minPay) : "");
+    set("sin", f.hide.trim());
+    set("orden", f.sort === "pay" ? "sueldo" : "");
+    set("guardadas", f.saved ? "1" : "");
+    const qs = q.toString();
+    window.history.replaceState(window.history.state, "", window.location.pathname + (qs ? `?${qs}` : ""));
+  } catch {
+    /* nada */
+  }
+}
+
+const LEVELS: Record<Lang, [Level, string][]> = {
+  es: [["intern", "Prácticas"], ["junior", "Junior"], ["mid", "Intermedio"], ["senior", "Senior"], ["lead", "Responsable"]],
+  en: [["intern", "Internship"], ["junior", "Junior"], ["mid", "Mid-level"], ["senior", "Senior"], ["lead", "Lead / manager"]],
+};
 
 // /empleo/:slug y /jobs/:slug: ofertas de un puesto en una ciudad
 export function JobSearchPage({ lang }: { lang: Lang }) {
@@ -231,7 +283,19 @@ function JobSearchPageInner({ lang, slug }: { lang: Lang; slug: string }) {
   const es = lang === "es";
   const page = useMemo(() => parseSlug(slug, lang), [slug, lang]);
   const [jobs, setJobs] = useState<PubJob[] | null>(null);
-  const [filter, setFilter] = useState<Filter>("all");
+  const [f, setF0] = useState<F>(() => readF());
+  const setF = (n: Partial<F>) => setF0((o) => {
+    const v = { ...o, ...n };
+    writeF(v);
+    track("seo_filter", Object.fromEntries(Object.entries(n).map(([k, x]) => [k, String(x).slice(0, 40)])));
+    return v;
+  });
+  const [savedTick, setSavedTick] = useState(0);
+  useEffect(() => {
+    const on = () => setSavedTick((t) => t + 1);
+    window.addEventListener("jb-saved", on);
+    return () => window.removeEventListener("jb-saved", on);
+  }, []);
   const year = new Date().getFullYear();
   const title = page.city
     ? es ? `Empleo de ${page.role} en ${page.city}` : `${page.role} jobs in ${page.city}`
@@ -239,7 +303,6 @@ function JobSearchPageInner({ lang, slug }: { lang: Lang; slug: string }) {
 
   useEffect(() => {
     setJobs(null);
-    setFilter("all");
     searchJobs(page.q, page.w, 60).then(setJobs);
     track("view_seo", { page: slug.slice(0, 80) });
   }, [page.q, page.w, slug]);
@@ -252,12 +315,46 @@ function JobSearchPageInner({ lang, slug }: { lang: Lang; slug: string }) {
   const companies = useMemo(() => (jobs ? topCompanies(jobs) : []), [jobs]);
   const remoteShare = jobs && jobs.length ? Math.round((jobs.filter((j) => j.remote).length / jobs.length) * 100) : 0;
 
+  const payCur = useMemo(() => {
+    const c = new Map<string, number>();
+    fresh.forEach((j) => {
+      const a = annualSalary(j.salary);
+      if (a) c.set(a.cur, (c.get(a.cur) || 0) + 1);
+    });
+    return [...c.entries()].sort((x, y) => y[1] - x[1])[0]?.[0] || "";
+  }, [fresh]);
   const shown = useMemo(() => {
-    if (filter === "remote") return fresh.filter((j) => j.remote);
-    if (filter === "salary") return fresh.filter((j) => j.salary);
-    if (filter === "week") return fresh.filter((j) => j.posted_at && Date.now() - new Date(j.posted_at).getTime() < 7 * 86400000);
-    return fresh;
-  }, [fresh, filter]);
+    const saved = f.saved ? savedIds() : null;
+    const words = f.hide.toLowerCase().split(/[,;]+/).map((w) => w.trim()).filter((w) => w.length >= 2);
+    const maxAge = f.when === "any" ? Infinity : Number(f.when) * 86400000;
+    const out = fresh.filter((j) => {
+      if (f.mode === "remote" && !j.remote) return false;
+      if (f.mode === "onsite" && j.remote) return false;
+      if (maxAge !== Infinity && (!j.posted_at || Date.now() - new Date(j.posted_at).getTime() > maxAge)) return false;
+      if (f.level !== "any" && levelOf(j.title) !== f.level) return false;
+      if (f.pay && !j.salary) return false;
+      if (f.minPay) {
+        const a = annualSalary(j.salary);
+        if (!a || a.cur !== payCur || a.hi < f.minPay) return false;
+      }
+      if (words.length && words.some((w) => `${j.title} ${j.company}`.toLowerCase().includes(w))) return false;
+      if (saved && !saved.has(j.id)) return false;
+      return true;
+    });
+    if (f.sort === "pay") return [...out].sort((x, y) => (annualSalary(y.salary)?.hi || 0) - (annualSalary(x.salary)?.hi || 0));
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fresh, f, payCur, savedTick]);
+  const active: [string, () => void][] = [
+    ...(f.mode !== "any" ? [[f.mode === "remote" ? (es ? "Solo remoto" : "Remote only") : es ? "Presencial" : "On-site", () => setF({ mode: "any" })] as [string, () => void]] : []),
+    ...(f.when !== "any" ? [[f.when === "1" ? (es ? "Últimas 24 h" : "Last 24 h") : es ? `Últimos ${f.when} días` : `Last ${f.when} days`, () => setF({ when: "any" })] as [string, () => void]] : []),
+    ...(f.level !== "any" ? [[LEVELS[lang].find(([k]) => k === f.level)?.[1] || f.level, () => setF({ level: "any" })] as [string, () => void]] : []),
+    ...(f.pay ? [[es ? "Con sueldo" : "With pay", () => setF({ pay: false })] as [string, () => void]] : []),
+    ...(f.minPay ? [[`${es ? "Desde" : "From"} ${f.minPay.toLocaleString(es ? "es-ES" : "en-GB")} ${payCur}${es ? "/año" : "/yr"}`, () => setF({ minPay: 0 })] as [string, () => void]] : []),
+    ...(f.hide.trim() ? [[`${es ? "Sin" : "Without"}: ${f.hide.trim()}`, () => setF({ hide: "" })] as [string, () => void]] : []),
+    ...(f.saved ? [[es ? "Guardadas" : "Saved", () => setF({ saved: false })] as [string, () => void]] : []),
+    ...(f.sort === "pay" ? [[es ? "Mejor pagadas primero" : "Best paid first", () => setF({ sort: "recent" })] as [string, () => void]] : []),
+  ];
 
   const faq: [string, string][] = useMemo(() => {
     if (!jobs || !jobs.length) return [];
@@ -335,28 +432,99 @@ function JobSearchPageInner({ lang, slug }: { lang: Lang; slug: string }) {
       <AgentCta lang={lang} role={page.role} where={page.w} />
 
       {fresh.length > 0 && (
-        <div className="mt-6 flex flex-wrap gap-2" role="group" aria-label={es ? "Filtrar" : "Filter"}>
-          {(
-            [["all", es ? "Todas" : "All"], ["remote", es ? "Solo remoto" : "Remote only"], ["salary", es ? "Con sueldo" : "With pay"], ["week", es ? "Última semana" : "Last 7 days"]] as [Filter, string][]
-          ).map(([k, l]) => (
-            <button key={k} onClick={() => setFilter(k)} aria-pressed={filter === k} className="rounded-full border px-3.5 py-2 text-sm font-bold" style={filter === k ? { background: INK, color: "#fff", borderColor: INK } : { borderColor: LINE }}>
-              {l}
-            </button>
-          ))}
+        <div className="mt-6 space-y-3">
+          <div className="flex flex-wrap gap-2" role="group" aria-label={es ? "Filtrar" : "Filter"}>
+            {(
+              [
+                [es ? "Solo remoto" : "Remote only", f.mode === "remote", () => setF({ mode: f.mode === "remote" ? "any" : "remote" })],
+                [es ? "Presencial" : "On-site", f.mode === "onsite", () => setF({ mode: f.mode === "onsite" ? "any" : "onsite" })],
+                [es ? "Con sueldo" : "With pay", f.pay, () => setF({ pay: !f.pay })],
+                [es ? "Última semana" : "Last 7 days", f.when === "7", () => setF({ when: f.when === "7" ? "any" : "7" })],
+                [es ? "Guardadas ★" : "Saved ★", f.saved, () => setF({ saved: !f.saved })],
+              ] as [string, boolean, () => void][]
+            ).map(([l, on, fn]) => (
+              <button key={l} type="button" onClick={fn} aria-pressed={on} className="rounded-full border px-3.5 py-2 text-sm font-bold" style={on ? { background: INK, color: "#fff", borderColor: INK } : { borderColor: LINE }}>
+                {l}
+              </button>
+            ))}
+          </div>
+          <details className="rounded-xl border p-3" style={{ borderColor: LINE }}>
+            <summary className="cursor-pointer text-sm font-bold">{es ? "Más filtros y orden" : "More filters and sorting"}</summary>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <label className="text-sm">
+                <span className="mb-1 block font-semibold">{es ? "Publicadas" : "Posted"}</span>
+                <select id="f-when" value={f.when} onChange={(e) => setF({ when: e.target.value as When })} className="w-full rounded-lg border bg-white px-3 py-2" style={{ borderColor: LINE }}>
+                  <option value="any">{es ? "Cualquier fecha" : "Any time"}</option>
+                  <option value="1">{es ? "Últimas 24 horas" : "Last 24 hours"}</option>
+                  <option value="7">{es ? "Última semana" : "Last week"}</option>
+                  <option value="30">{es ? "Último mes" : "Last month"}</option>
+                </select>
+              </label>
+              <label className="text-sm">
+                <span className="mb-1 block font-semibold">{es ? "Nivel" : "Level"}</span>
+                <select id="f-level" value={f.level} onChange={(e) => setF({ level: e.target.value as F["level"] })} className="w-full rounded-lg border bg-white px-3 py-2" style={{ borderColor: LINE }}>
+                  <option value="any">{es ? "Cualquier nivel" : "Any level"}</option>
+                  {LEVELS[lang].map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                </select>
+              </label>
+              <label className="text-sm">
+                <span className="mb-1 block font-semibold">{es ? "Ordenar" : "Sort"}</span>
+                <select id="f-sort" value={f.sort} onChange={(e) => setF({ sort: e.target.value as Sort })} className="w-full rounded-lg border bg-white px-3 py-2" style={{ borderColor: LINE }}>
+                  <option value="recent">{es ? "Más recientes" : "Newest"}</option>
+                  <option value="pay">{es ? "Mejor pagadas" : "Best paid"}</option>
+                </select>
+              </label>
+              {payCur && (
+                <label className="text-sm">
+                  <span className="mb-1 block font-semibold">{es ? `Sueldo mínimo al año (${payCur})` : `Minimum yearly pay (${payCur})`}</span>
+                  <input id="f-min" type="number" inputMode="numeric" min={0} step={5000} value={f.minPay || ""} onChange={(e) => setF({ minPay: Math.max(0, Number(e.target.value) || 0) })} placeholder={es ? "Ej. 30000" : "e.g. 30000"} className="w-full rounded-lg border bg-white px-3 py-2" style={{ borderColor: LINE }} />
+                </label>
+              )}
+              <label className="text-sm sm:col-span-2">
+                <span className="mb-1 block font-semibold">{es ? "Ocultar ofertas con estas palabras o empresas" : "Hide jobs with these words or companies"}</span>
+                <input id="f-hide" value={f.hide} onChange={(e) => setF({ hide: e.target.value })} placeholder={es ? "Ej. comisiones, call center, Empresa X" : "e.g. commission, call centre, Company X"} className="w-full rounded-lg border bg-white px-3 py-2" style={{ borderColor: LINE }} />
+              </label>
+            </div>
+          </details>
+          {active.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span style={{ color: MUTED }}>{es ? `${shown.length} de ${fresh.length} ·` : `${shown.length} of ${fresh.length} ·`}</span>
+              {active.map(([l, off]) => (
+                <button key={l} type="button" onClick={off} className="rounded-full px-3 py-1 font-semibold" style={{ background: "#F3F4F6" }} aria-label={es ? `Quitar filtro ${l}` : `Remove filter ${l}`}>
+                  {l} ✕
+                </button>
+              ))}
+              <button type="button" onClick={() => setF({ ...F0 })} className="font-bold underline">{es ? "Quitar todos" : "Clear all"}</button>
+            </div>
+          )}
         </div>
       )}
       <div className="mt-3 space-y-2" aria-live="polite">
         {jobs === null && [0, 1, 2, 3].map((i) => <div key={i} className="h-[74px] animate-pulse rounded-xl" style={{ background: "#F3F4F6" }} />)}
         {shown.slice(0, 40).map((j) => <JobRow key={j.id} j={j} lang={lang} />)}
         {jobs !== null && !shown.length && (
-          <p className="rounded-xl border p-4 text-sm" style={{ borderColor: LINE, color: MUTED }}>
+          <div className="rounded-xl border p-4 text-sm" style={{ borderColor: LINE, color: MUTED }}>
             {fresh.length
               ? es ? "Ninguna oferta cumple ese filtro ahora mismo." : "No jobs match that filter right now."
               : es ? "Ahora mismo no hay ofertas para esta búsqueda. Déjanos tu email o sube tu CV y te avisamos en cuanto salgan." : "No jobs for this search right now. Leave your email or upload your CV and we'll tell you as soon as they appear."}
-          </p>
+            {!fresh.length && (
+              <span className="mt-3 flex flex-wrap gap-2">
+                {page.w && !isRemote(page.w) && (
+                  <Link to={pathFor(lang, `${slugify(page.q)}${es ? "-en-remoto" : "-in-remote"}`)} className="rounded-full border bg-white px-3 py-1.5 font-semibold" style={{ borderColor: LINE, color: INK }}>{es ? `${page.role} en remoto` : `Remote ${page.role}`}</Link>
+                )}
+                {page.w && <Link to={pathFor(lang, slugify(page.q))} className="rounded-full border bg-white px-3 py-1.5 font-semibold" style={{ borderColor: LINE, color: INK }}>{es ? `${page.role} en cualquier sitio` : `${page.role} anywhere`}</Link>}
+                {SEO_PAGES.filter((x) => x.l === lang && !x.city && x.q !== page.q).slice(0, 6).map((x) => (
+                  <Link key={x.s} to={pathFor(lang, x.s)} className="rounded-full border bg-white px-3 py-1.5 font-semibold" style={{ borderColor: LINE, color: INK }}>{x.role}</Link>
+                ))}
+              </span>
+            )}
+            {fresh.length > 0 && active.length > 0 && (
+              <button type="button" onClick={() => setF({ ...F0 })} className="ml-1 font-bold underline" style={{ color: INK }}>{es ? "Quitar filtros" : "Clear filters"}</button>
+            )}
+          </div>
         )}
       </div>
-      {related.length > 0 && filter === "all" && (
+      {related.length > 0 && !active.length && (
         <section className="mt-8">
           <h2 className="text-lg font-extrabold">{es ? "Otras ofertas que pueden interesarte" : "Other jobs you might like"}</h2>
           <p className="mt-1 text-sm" style={{ color: MUTED }}>{es ? `Aparecen al buscar «${page.role}»${page.city ? ` en ${page.city}` : ""}, pero el puesto no es exactamente ese.` : `They come up when searching “${page.role}”${page.city ? ` in ${page.city}` : ""}, but the role isn't exactly that.`}</p>
@@ -459,6 +627,39 @@ function Share({ url, title, lang }: { url: string; title: string; lang: Lang })
   );
 }
 
+const REPORT: Record<Lang, [string, string][]> = {
+  es: [["closed", "Ya está cerrada"], ["fake", "Parece falsa o una estafa"], ["pay", "Piden dinero o datos bancarios"], ["wrong", "Datos erróneos (sueldo, lugar…)"], ["dup", "Está repetida"]],
+  en: [["closed", "It's already closed"], ["fake", "Looks fake or a scam"], ["pay", "Asks for money or bank details"], ["wrong", "Wrong details (pay, place…)"], ["dup", "It's a duplicate"]],
+};
+function ReportJob({ id, lang }: { id: number; lang: Lang }) {
+  const es = lang === "es";
+  const [open, setOpen] = useState(false);
+  const [done, setDone] = useState(false);
+  if (done) return <p className="mt-4 text-sm font-semibold" role="status" style={{ color: "#166534" }}>{es ? "Gracias. La revisamos y la retiramos si hace falta." : "Thanks. We'll review it and take it down if needed."}</p>;
+  return (
+    <div className="mt-4 text-sm">
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="font-semibold underline" style={{ color: MUTED }}>{es ? "Reportar esta oferta" : "Report this job"}</button>
+      {open && (
+        <div className="mt-2 flex flex-wrap gap-2">
+          {REPORT[lang].map(([k, l]) => (
+            <button key={k} type="button" onClick={() => { track("job_report", { id, reason: k }); setDone(true); }} className="rounded-full border px-3 py-1.5 font-semibold" style={{ borderColor: LINE }}>{l}</button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SaveJob({ id, lang }: { id: number; lang: Lang }) {
+  const es = lang === "es";
+  const [on, setOn] = useState(() => savedIds().has(id));
+  return (
+    <button type="button" aria-pressed={on} onClick={() => { const v = toggleSaved(id); setOn(v); track("job_save", { id, on: v, from: "detail" }); }} className="mt-2 block w-full rounded-xl border px-4 py-3 text-center text-sm font-bold" style={{ borderColor: on ? RED : LINE, color: on ? RED : INK }}>
+      {on ? (es ? "★ Guardada" : "★ Saved") : es ? "☆ Guardar para luego" : "☆ Save for later"}
+    </button>
+  );
+}
+
 // /oferta/:id — ficha de una oferta con schema JobPosting (Google for Jobs)
 export function JobDetailPage() {
   const { id = "" } = useParams();
@@ -482,6 +683,7 @@ export function JobDetailPage() {
     const n = Number(id);
     if (!Number.isFinite(n)) return setJob(null);
     jobPublic(n).then(setJob);
+    markSeen(n);
     track("view_job", { id: n });
   }, [id]);
 
@@ -560,6 +762,7 @@ export function JobDetailPage() {
   const days = job.posted_at ? Math.floor((Date.now() - new Date(job.posted_at).getTime()) / 86400000) : null;
   const desc = job.description ? decode(job.description).trim() : "";
   const url = `${SITE}/oferta/${job.id}`;
+  const reqs = requirements(desc);
   const applyLink = `${es ? "/es" : "/en"}?role=${encodeURIComponent(job.title.slice(0, 60))}${job.remote ? "&mode=remote" : ""}#empezar`;
 
   return (
@@ -573,11 +776,24 @@ export function JobDetailPage() {
           <p className="mt-2 text-lg font-semibold">{job.company}</p>
           <div className="mt-3 flex flex-wrap gap-2 text-sm">
             {job.location && <span className="rounded-full px-3 py-1 font-semibold" style={{ background: "#F3F4F6" }}>📍 {job.location}</span>}
-            {job.remote && <span className="rounded-full px-3 py-1 font-semibold" style={{ background: "#F3F4F6" }}>🌍 {es ? "Remoto" : "Remote"}</span>}
+            {job.remote && <span className="rounded-full px-3 py-1 font-semibold" style={{ background: "#F3F4F6" }}>🌍 {remoteScope(job.location, job.remote) === "world" ? (es ? "Remoto desde cualquier país" : "Remote, anywhere") : es ? "Remoto (según país)" : "Remote (country limits)"}</span>}
+            {levelOf(job.title) !== "mid" && <span className="rounded-full px-3 py-1 font-semibold" style={{ background: "#F3F4F6" }}>📈 {LEVELS[lang].find(([k]) => k === levelOf(job.title))?.[1]}</span>}
             {job.job_type && <span className="rounded-full px-3 py-1 font-semibold" style={{ background: "#F3F4F6" }}>🗂️ {job.job_type}</span>}
             <span className="rounded-full px-3 py-1 font-semibold" style={{ background: "#F3F4F6" }}>💶 {job.salary || (es ? "Sueldo no publicado" : "Pay not published")}</span>
             {job.posted_at && <span className="rounded-full px-3 py-1 font-semibold" style={{ background: days !== null && days > 30 ? "#FEF3C7" : "#F3F4F6" }}>🕒 {ago(job.posted_at, lang)}{days !== null && days > 30 ? (es ? " · puede estar cerrada" : " · may be closed") : ""}</span>}
           </div>
+          {reqs.must.length > 0 && (
+            <section className="mt-6 rounded-2xl border p-5" style={{ borderColor: LINE, background: "#FAFAFA" }} aria-label={es ? "Lo que piden" : "What they ask for"}>
+              <h2 className="text-base font-extrabold">{es ? "Lo que piden" : "What they ask for"}</h2>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-[15px]">{reqs.must.map((r) => <li key={r}>{r}</li>)}</ul>
+              {reqs.nice.length > 0 && (
+                <>
+                  <h3 className="mt-3 text-sm font-extrabold">{es ? "Se valora" : "Nice to have"}</h3>
+                  <ul className="mt-1 list-disc space-y-1 pl-5 text-sm" style={{ color: MUTED }}>{reqs.nice.map((r) => <li key={r}>{r}</li>)}</ul>
+                </>
+              )}
+            </section>
+          )}
           {desc ? (
             <Description text={desc} />
           ) : (
@@ -588,6 +804,7 @@ export function JobDetailPage() {
             </p>
           )}
           <Share url={url} title={`${job.title} · ${job.company}`} lang={lang} />
+          <ReportJob id={job.id} lang={lang} />
           <p className="mt-6 text-xs" style={{ color: MUTED }}>
             {es ? "¿Oferta falsa, caducada o con datos raros? Escríbenos con el número " : "Fake, expired or odd job? Email us with reference "}
             <b>#{job.id}</b>{es ? " a " : " to "}<CopyText text={CONFIG.contactEmail} lang={lang} />
@@ -606,6 +823,7 @@ export function JobDetailPage() {
             <a href={job.url} target="_blank" rel="noopener noreferrer nofollow" className="mt-2 block rounded-xl border px-4 py-3 text-center text-sm font-bold" style={{ borderColor: LINE }}>
               {es ? "Ver la oferta original ↗" : "View original posting ↗"}
             </a>
+            <SaveJob id={job.id} lang={lang} />
           </div>
           {similar.length > 0 && (
             <div className="mt-4">

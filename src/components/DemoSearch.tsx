@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { searchJobs, PubJob, track, slugify, sourceInfo } from "@/lib/jb";
-import { rankJobs } from "@/lib/clean";
+import { rankJobs, remoteScope } from "@/lib/clean";
+import { savedIds, seenIds, toggleSaved } from "@/lib/saved";
 import type { Lang } from "@/lib/i18n";
 
 const RED = "#E8192C";
@@ -23,19 +24,42 @@ export function ago(iso: string | null, lang: Lang): string {
 }
 
 export function JobRow({ j, lang }: { j: PubJob; lang: Lang }) {
+  const es = lang === "es";
+  const [saved, setSaved] = useState(() => savedIds().has(j.id));
+  const [seen] = useState(() => seenIds().has(j.id));
+  const scope = remoteScope(j.location, j.remote);
+  const fresh = j.posted_at && Date.now() - new Date(j.posted_at).getTime() < 2 * 86400000;
   const inner = (
     <>
       <div className="flex items-start justify-between gap-3">
-        <b className="min-w-0 text-[15px] leading-snug">{j.title}</b>
-        {j.posted_at && Date.now() - new Date(j.posted_at).getTime() < 2 * 86400000 && (
-          <span className="whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-bold" style={{ background: SOFT, color: RED }}>{lang === "es" ? "Nueva" : "New"}</span>
-        )}
+        <b className="min-w-0 text-[15px] leading-snug" style={seen ? { color: "#4B5563" } : undefined}>{j.title}</b>
+        <span className="flex shrink-0 items-center gap-1.5">
+          {fresh && <span className="whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-bold" style={{ background: SOFT, color: RED }}>{es ? "Nueva" : "New"}</span>}
+          {seen && <span className="whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold" style={{ background: "#F3F4F6", color: MUTED }}>{es ? "Vista" : "Seen"}</span>}
+          <button
+            type="button"
+            aria-pressed={saved}
+            aria-label={saved ? (es ? "Quitar de guardadas" : "Remove from saved") : es ? "Guardar oferta" : "Save job"}
+            title={saved ? (es ? "Guardada" : "Saved") : es ? "Guardar" : "Save"}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              const on = toggleSaved(j.id);
+              setSaved(on);
+              track("job_save", { id: j.id, on });
+            }}
+            className="-m-1 rounded-lg p-1 text-lg leading-none"
+            style={{ color: saved ? RED : "#9CA3AF" }}
+          >
+            {saved ? "★" : "☆"}
+          </button>
+        </span>
       </div>
       <p className="mt-0.5 text-sm" style={{ color: MUTED }}>
-        {[j.company, j.location, j.remote ? (lang === "es" ? "Remoto" : "Remote") : "", ago(j.posted_at, lang)].filter(Boolean).join(" · ")}
-        {j.posted_at && Date.now() - new Date(j.posted_at).getTime() > 30 * 86400000 ? (lang === "es" ? " · puede estar cerrada" : " · may be closed") : ""}
+        {[j.company, j.location, scope === "world" ? (es ? "Remoto desde cualquier país" : "Remote, anywhere") : scope === "region" ? (es ? "Remoto (según país)" : "Remote (country limits)") : "", ago(j.posted_at, lang)].filter(Boolean).join(" · ")}
+        {j.posted_at && Date.now() - new Date(j.posted_at).getTime() > 30 * 86400000 ? (es ? " · puede estar cerrada" : " · may be closed") : ""}
         {j.salary ? ` · 💶 ${j.salary}` : ""}
-        {j.source === "adzuna" ? " · Jobs by Adzuna" : sourceInfo(j.source)?.board ? ` · ${lang === "es" ? "vía" : "via"} ${sourceInfo(j.source)!.name}` : ""}
+        {j.source === "adzuna" ? " · Jobs by Adzuna" : sourceInfo(j.source)?.board ? ` · ${es ? "vía" : "via"} ${sourceInfo(j.source)!.name}` : ""}
       </p>
     </>
   );
