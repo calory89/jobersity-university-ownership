@@ -212,6 +212,16 @@ async function main() {
     if (!empty) add(`${base}${p.s}`, TODAY, altFor(p.l, p.s));
   }
 
+  // ---- tipos de cambio del BCE (para mostrar sueldos en euros) ----
+  try {
+    const x = await fetch("https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml").then((r) => r.text());
+    const date = x.match(/time='([\d-]+)'/)?.[1];
+    const rates = Object.fromEntries([...x.matchAll(/currency='([A-Z]{3})' rate='([\d.]+)'/g)].map((m) => [m[1], Number(m[2])]));
+    if (date && Object.keys(rates).length > 10) await fs.writeFile(path.join(DIST, "fx.json"), JSON.stringify({ date, rates }));
+  } catch {
+    console.warn("prerender: sin tipos de cambio del BCE");
+  }
+
   // ---- sueldos ----
   salaryRows.sort((a, b) => b.p75 - a.p75);
   await fs.writeFile(path.join(DIST, "salarios.json"), JSON.stringify(salaryRows));

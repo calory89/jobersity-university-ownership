@@ -91,11 +91,11 @@ export function JobRow({ j, lang }: { j: PubJob; lang: Lang }) {
 }
 
 // Sugerencias para autocompletar (navegador, sin peticiones)
-const ROLE_HINTS: Record<Lang, string[]> = {
+export const ROLE_HINTS: Record<Lang, string[]> = {
   es: ["Marketing", "Ventas", "Comercial", "Desarrollador", "Frontend", "Backend", "DevOps", "Data", "Analista de datos", "Diseñador", "Diseñador UX", "Product manager", "Project manager", "Atención al cliente", "Administrativo", "Recepcionista", "Recursos humanos", "Contable", "Analista financiero", "Ingeniero", "Electricista", "Mecánico", "Logística", "Conductor", "Camarero", "Cocinero", "Dependiente", "Limpieza", "Enfermero", "Auxiliar de enfermería", "Profesor", "Abogado"],
   en: ["Sales", "Account manager", "Customer success", "Software engineer", "Frontend", "Backend", "Full stack developer", "DevOps", "Data analyst", "Data scientist", "Machine learning engineer", "Designer", "UX designer", "Product manager", "Project manager", "Operations manager", "Business analyst", "Financial analyst", "Accountant", "Customer support", "Recruiter", "HR", "Marketing manager", "Content writer", "Nurse", "Teacher", "Chef", "Waiter", "Electrician", "Driver"],
 };
-const CITY_HINTS = ["Madrid", "Barcelona", "Valencia", "Sevilla", "Málaga", "Bilbao", "Zaragoza", "Alicante", "Palma", "Murcia", "Valladolid", "Las Palmas", "Lisboa", "London", "Manchester", "Dublin", "Paris", "Berlin", "Munich", "Amsterdam", "Milan", "Zurich", "Copenhagen", "Stockholm", "Warsaw", "New York", "San Francisco", "Los Angeles", "Chicago", "Boston", "Seattle", "Austin", "Toronto", "Ciudad de México", "Guadalajara", "Monterrey", "Bogotá", "Medellín", "Buenos Aires", "Santiago de Chile", "Lima", "Singapore", "Sydney"];
+export const CITY_HINTS = ["Madrid", "Barcelona", "Valencia", "Sevilla", "Málaga", "Bilbao", "Zaragoza", "Alicante", "Palma", "Murcia", "Valladolid", "Las Palmas", "Lisboa", "London", "Manchester", "Dublin", "Paris", "Berlin", "Munich", "Amsterdam", "Milan", "Zurich", "Copenhagen", "Stockholm", "Warsaw", "New York", "San Francisco", "Los Angeles", "Chicago", "Boston", "Seattle", "Austin", "Toronto", "Ciudad de México", "Guadalajara", "Monterrey", "Bogotá", "Medellín", "Buenos Aires", "Santiago de Chile", "Lima", "Singapore", "Sydney"];
 
 function recent(): [string, string][] {
   try {

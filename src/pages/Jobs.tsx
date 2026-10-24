@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { searchJobs, jobPublic, PubJob, JobDetail, track, slugify, saveLeadSafe, utm, sourceInfo } from "@/lib/jb";
 import { SEO_PAGES, SeoPage } from "@/lib/seo-pages";
-import { JobRow, ago } from "@/components/DemoSearch";
+import { JobRow, ago, ROLE_HINTS, CITY_HINTS } from "@/components/DemoSearch";
 import { Shell, CopyText, RED, INK, MUTED, LINE } from "@/components/Site";
 import { setMeta, SITE } from "@/lib/seo";
 import { rankJobs, offerSnippet, levelOf, annualSalary, remoteScope, requirements, roleMatcher, type Level } from "@/lib/clean";
@@ -151,9 +151,11 @@ function JobSearchBox({ lang, initialRole = "", initialWhere = "" }: { lang: Lan
       className="mt-6 flex flex-col gap-2 sm:flex-row"
     >
       <label className="sr-only" htmlFor="js-q">{es ? "Puesto" : "Role"}</label>
-      <input id="js-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder={es ? "Puesto: marketing, ventas…" : "Role: marketing, sales…"} className="min-w-0 flex-[2] rounded-xl border bg-white px-4 py-3.5 text-[16px] outline-none focus:border-[#E8192C]" style={{ borderColor: LINE }} />
+      <datalist id="js-roles">{ROLE_HINTS[lang].map((r) => <option key={r} value={r} />)}</datalist>
+      <datalist id="js-cities">{[es ? "Remoto" : "Remote", ...CITY_HINTS].map((c) => <option key={c} value={c} />)}</datalist>
+      <input id="js-q" list="js-roles" autoComplete="off" value={q} onChange={(e) => setQ(e.target.value)} placeholder={es ? "Puesto: marketing, ventas…" : "Role: marketing, sales…"} className="min-w-0 flex-[2] rounded-xl border bg-white px-4 py-3.5 text-[16px] outline-none focus:border-[#E8192C]" style={{ borderColor: LINE }} />
       <label className="sr-only" htmlFor="js-w">{es ? "Dónde" : "Where"}</label>
-      <input id="js-w" value={w} onChange={(e) => setW(e.target.value)} placeholder={es ? "Ciudad o «remoto»" : "City or “remote”"} className="min-w-0 flex-1 rounded-xl border bg-white px-4 py-3.5 text-[16px] outline-none focus:border-[#E8192C]" style={{ borderColor: LINE }} />
+      <input id="js-w" list="js-cities" autoComplete="off" value={w} onChange={(e) => setW(e.target.value)} placeholder={es ? "Ciudad o «remoto»" : "City or “remote”"} className="min-w-0 flex-1 rounded-xl border bg-white px-4 py-3.5 text-[16px] outline-none focus:border-[#E8192C]" style={{ borderColor: LINE }} />
       <button className="rounded-xl px-6 py-3.5 font-bold text-white" style={{ background: INK }}>{es ? "Buscar" : "Search"}</button>
     </form>
   );

@@ -563,6 +563,37 @@ export default function Panel() {
           );
         })()}
 
+        {(() => {
+          // Primeros pasos: qué le falta al perfil para que el agente rinda (se oculta al completarlo)
+          const es = lang === "es";
+          const items: [boolean, string][] = [
+            [Boolean(lead.cv_filename || lead.linkedin_url), es ? "Sube tu CV o tu LinkedIn" : "Upload your CV or LinkedIn"],
+            [Boolean(lead.target_role || lead.ai?.roles?.length), es ? "Di qué puesto buscas" : "Say which role you want"],
+            [consentOn, es ? "Activa las candidaturas (o déjalas en pausa si prefieres aplicar tú)" : "Turn on applications (or keep them paused to apply yourself)"],
+            [Boolean(lead.whatsapp), es ? "Añade WhatsApp para enterarte antes de las entrevistas (opcional)" : "Add WhatsApp to hear about interviews sooner (optional)"],
+            [(stats.interviews || 0) > 0, es ? "Marca tu primera entrevista cuando llegue" : "Mark your first interview when it comes"],
+          ];
+          const done = items.filter(([ok]) => ok).length;
+          if (done === items.length) return null;
+          return (
+            <div className="mt-4 rounded-2xl border bg-white p-4" style={{ borderColor: LINE }}>
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-extrabold">{es ? "Primeros pasos" : "Getting started"}</p>
+                <span className="text-sm font-bold tabular-nums" style={{ color: MUTED }}>{done}/{items.length}</span>
+              </div>
+              <ul className="mt-2 space-y-1.5 text-sm">
+                {items.map(([ok, label]) => (
+                  <li key={label} className="flex items-start gap-2" style={{ color: ok ? MUTED : INK }}>
+                    <span aria-hidden className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white" style={{ background: ok ? "#16A34A" : LINE }}>{ok ? "✓" : ""}</span>
+                    <span style={ok ? { textDecoration: "line-through" } : undefined}>{label}</span>
+                    <span className="sr-only">{ok ? (es ? "hecho" : "done") : es ? "pendiente" : "to do"}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })()}
+
         {lead.paid && (
           <div className="mt-4 rounded-2xl border bg-white p-4" style={{ borderColor: (stats.month_interviews || 0) > 0 ? "#86EFAC" : LINE }}>
             <div className="flex flex-wrap items-center justify-between gap-2">

@@ -4,6 +4,7 @@ import { Shell, MUTED, LINE, INK } from "@/components/Site";
 import { setMeta } from "@/lib/seo";
 import { COUNTRIES, countryPath, pagesFor, type Country } from "@/lib/seo-pages";
 import { track } from "@/lib/jb";
+import { loadFx, toEur, roundK } from "@/lib/fx";
 import type { Lang } from "@/lib/i18n";
 import NotFound from "./NotFound";
 
@@ -69,7 +70,9 @@ export function SalaryIndex({ lang }: { lang: Lang }) {
   const es = lang === "es";
   const [rows, setRows] = useState<Row[] | null>(null);
   const [q, setQ] = useState("");
+  const [fx, setFx] = useState<Awaited<ReturnType<typeof loadFx>>>(null);
   useEffect(() => {
+    loadFx().then(setFx);
     fetch("/salarios.json")
       .then((r) => (r.ok ? r.json() : []))
       .then((d: Row[]) => setRows(d.filter((x) => x.l === lang)))
@@ -91,6 +94,7 @@ export function SalaryIndex({ lang }: { lang: Lang }) {
       <p className="mt-3 max-w-2xl" style={{ color: MUTED }}>
         {es ? "Mitad central (percentil 25 a 75) de los sueldos anuales brutos publicados en ofertas reales de los últimos 45 días. Solo aparecen búsquedas con 5 o más ofertas con sueldo. " : "Middle half (25th to 75th percentile) of gross yearly pay published in real job ads from the last 45 days. Only searches with 5 or more jobs showing pay are listed. "}
         <Link to={es ? "/metodologia" : "/methodology"} className="font-semibold underline">{es ? "Metodología" : "Methodology"}</Link>
+        {fx && <span className="block text-xs">{es ? `Equivalencias en euros con el tipo de cambio del Banco Central Europeo del ${fx.date}.` : `Euro equivalents use the European Central Bank rate of ${fx.date}.`}</span>}
       </p>
       <label htmlFor="sal-q" className="sr-only">{es ? "Filtrar" : "Filter"}</label>
       <input id="sal-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder={es ? "Filtra por puesto o ciudad" : "Filter by role or city"} className="mt-6 w-full max-w-md rounded-xl border px-4 py-3 text-[16px]" style={{ borderColor: LINE }} />
@@ -110,7 +114,12 @@ export function SalaryIndex({ lang }: { lang: Lang }) {
               <tr key={r.s} className="border-b" style={{ borderColor: LINE }}>
                 <td className="py-2 pr-4"><Link to={pathFor(lang, r.s)} className="font-semibold hover:underline" style={{ color: INK }}>{r.role}</Link></td>
                 <td className="py-2 pr-4">{r.city || (es ? "Todas" : "All")}</td>
-                <td className="py-2 pr-4 text-right font-semibold">{fmt(r.p25)} – {fmt(r.p75)} {r.cur}</td>
+                <td className="py-2 pr-4 text-right font-semibold">
+                  {fmt(r.p25)} – {fmt(r.p75)} {r.cur}
+                  {r.cur !== "EUR" && toEur(fx, r.p25, r.cur) !== null && (
+                    <span className="block text-xs font-normal" style={{ color: MUTED }}>≈ {fmt(roundK(toEur(fx, r.p25, r.cur)!))} – {fmt(roundK(toEur(fx, r.p75, r.cur)!))} EUR</span>
+                  )}
+                </td>
                 <td className="py-2 text-right" style={{ color: MUTED }}>{r.n}</td>
               </tr>
             ))}
