@@ -8,8 +8,12 @@ export type RawJob = { id: number; title: string; company: string; location: str
 const DAY = 86400000;
 
 // "Brand Marketing Lead " -> "Brand Marketing Lead"; "SENIOR DATA ANALYST (m/f/d)" -> "Senior Data Analyst"
+const ENT: Record<string, string> = { amp: "&", quot: '"', apos: "'", lt: "<", gt: ">", nbsp: " " };
+export const decodeEntities = (s: string) =>
+  String(s || "").replace(/&(#\d+|#x[0-9a-f]+|[a-z]+);/gi, (m, e: string) => (e[0] === "#" ? String.fromCharCode(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : ENT[e.toLowerCase()] ?? m));
+
 export function cleanTitle(t: string): string {
-  let s = String(t || "").replace(/\s+/g, " ").trim();
+  let s = decodeEntities(String(t || "")).replace(/\s+/g, " ").trim();
   s = s.replace(/\s*[([]\s*(m|f|w|h|d|x|v)\s*(\/\s*(m|f|w|h|d|x|v)\s*)+[)\]]\s*/gi, " ").trim();
   s = s.replace(/\s*[-|·]\s*(urgente|urgent|asap)\s*!*$/i, "").replace(/^(urgente|urgent)\s*[:!-]\s*/i, "");
   const letters = s.replace(/[^A-Za-zÀ-ÿ]/g, "");
@@ -24,7 +28,7 @@ export function cleanTitle(t: string): string {
 
 // "6000 Accenture S.L. Company" -> "Accenture S.L."; "Amazon Inc." se queda igual
 export function cleanCompany(c: string): string {
-  let s = String(c || "").replace(/\s+/g, " ").trim();
+  let s = decodeEntities(String(c || "")).replace(/\s+/g, " ").trim();
   s = s.replace(/^\d{2,}\s+(?=[A-Za-zÀ-ÿ])/, "");
   s = s.replace(/\s+(company|compañía|empresa)$/i, "");
   s = s.replace(/\b(S\.?L\.?U?\.?|S\.?A\.?U?\.?|GmbH|Ltd\.?|LLC|Inc\.?)(\s+\1)+$/i, "$1");
@@ -149,7 +153,7 @@ export function annualSalary(raw: string | null): { cur: string; lo: number; hi:
 export function remoteScope(location: string, remote: boolean): "world" | "region" | null {
   if (!remote) return null;
   const l = norm(location || "");
-  if (!l || /^(remote|remoto|anywhere|worldwide|global|mundial|en remoto)$/.test(l.trim())) return "world";
+  if (!l || /^(remote|remoto|anywhere|worldwide|global|mundial|en remoto|anywhere in the world|remote,? (anywhere|worldwide|global)|fully remote|100% remote)$/.test(l.trim())) return "world";
   return "region";
 }
 

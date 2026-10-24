@@ -4,7 +4,7 @@ import { Shell, MUTED, LINE, RED, INK } from "@/components/Site";
 import { JobRow } from "@/components/DemoSearch";
 import { setMeta, SITE } from "@/lib/seo";
 import { SB_URL, SB_ANON, track, type PubJob } from "@/lib/jb";
-import { cleanJob } from "@/lib/clean";
+import { cleanJob, decodeEntities } from "@/lib/clean";
 import type { Lang } from "@/lib/i18n";
 
 export type CompanyData = { slug: string; name: string; jobs: number; remote_pct: number; cities: string[]; last_posted: string | null; list: PubJob[] };
@@ -32,7 +32,7 @@ export function CompanyPage({ lang }: { lang: Lang }) {
   const [c, setC] = useState<CompanyData | null | undefined>(undefined);
   useEffect(() => {
     setC(undefined);
-    rpc<CompanyData | null>("jb_company_jobs", { p_slug: slug, p_limit: 60 }).then((d) => setC(d && d.slug ? { ...d, list: (d.list || []).map((j) => cleanJob(j)) } : null));
+    rpc<CompanyData | null>("jb_company_jobs", { p_slug: slug, p_limit: 60 }).then((d) => setC(d && d.slug ? { ...d, name: decodeEntities(d.name), list: (d.list || []).map((j) => cleanJob(j)) } : null));
     track("view_company", { slug: slug.slice(0, 80) });
   }, [slug]);
   const cities = useMemo(() => (c ? cleanCities(c.cities || []) : []), [c]);
@@ -101,7 +101,7 @@ export function CompaniesIndex({ lang }: { lang: Lang }) {
   const [rows, setRows] = useState<Top[] | null>(null);
   const [q, setQ] = useState("");
   useEffect(() => {
-    rpc<Top[]>("jb_companies_top", { p_limit: 1000 }).then((d) => setRows((d || []).filter((x) => x.jobs >= 5)));
+    rpc<Top[]>("jb_companies_top", { p_limit: 1000 }).then((d) => setRows((d || []).filter((x) => x.jobs >= 5).map((x) => ({ ...x, name: decodeEntities(x.name) }))));
     setMeta(
       es ? `Empresas que están contratando ahora (${new Date().getFullYear()}) | Jobersity` : `Companies hiring now (${new Date().getFullYear()}) | Jobersity`,
       es ? "Las empresas con más ofertas de empleo abiertas en las últimas semanas, con sus ciudades y cuánto contratan en remoto." : "The companies with the most open jobs in recent weeks, with their cities and how much they hire remotely.",
