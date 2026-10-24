@@ -2,7 +2,7 @@
 
 La lógica del agente, el envío de candidaturas y la base de datos no están en este repositorio, así que estas mejoras de la auditoría no se pueden hacer desde aquí. Están ordenadas por impacto. La lista completa, con su número, está en `docs/AUDITORIA-ESTADO.md` (estado «Necesita servidor»).
 
-## 1. Reenviar el enlace del panel por email (ya conectado en la web)
+## 1. HECHO 24-oct-2026: reenviar el enlace del panel por email (jb_panel_link_request)
 
 La página `/acceso` llama a esta función. Mientras no exista, la web muestra la alternativa manual (escribir a hello@).
 

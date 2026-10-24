@@ -1,17 +1,17 @@
 # Las 1.000 mejoras de jobersity.com: estado
 
-Actualizado el 24 de octubre de 2026 (tras las olas 1 a 8). Página filtrable: artifact "Jobersity 1000" en claude.ai.
+Actualizado el 24 de octubre de 2026 por la noche (olas 1 a 9; servidor en oykcs). Página filtrable: artifact "Jobersity 1000" en claude.ai.
 
 | Estado | Nº |
 |---|---|
-| Hecho | 211 |
-| A medias | 247 |
-| Pendiente en la web | 79 |
-| Falta servidor | 280 |
-| Falta acceso de Carlos | 66 |
+| Hecho | 218 |
+| A medias | 246 |
+| Pendiente en la web | 76 |
+| Falta servidor | 278 |
+| Falta acceso de Carlos | 65 |
 | Decisión de Carlos | 117 |
 
-Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor** = Supabase (agente, envíos, BD); **acceso** = falta una cuenta o ID; **decisión** = datos, dinero, contratos o decisión de negocio.
+Leyenda: **web** = se puede hacer en este repo o en el Worker; **servidor** = funciones SQL del esquema jobersity en oykcs (por claude-ops); **acceso** = falta una cuenta o ID; **decisión** = datos, dinero, contratos o decisión de negocio.
 
 ## Errores y SEO técnico
 
@@ -142,7 +142,7 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 118 | P1 | Añadir FAQ específica por landing con datos reales y FAQPage schema | A medias | FAQPage de 3 preguntas con datos reales en React; ampliar a 5-6 y prerenderizarla en el HTML. |
 | 119 | P1 | Definir plantillas de title por tipo de página con cifra y año | Hecho | Title con contador real y año en build: 30 ofertas de Marketing en Madrid (2026) / Jobersity. |
 | 120 | P1 | Crear páginas de salario por puesto y ciudad | Hecho | /sueldos y /salaries con 200 rangos por puesto y ciudad |
-| 121 | P1 | Crear páginas de empresa con sus ofertas activas | Pendiente en la web | Prerender de /empresa/<slug> agrupando por empresa las ofertas ya descargadas para las landings. |
+| 121 | P1 | Crear páginas de empresa con sus ofertas activas | Hecho | /empresa/<slug> y /company/<slug> con ofertas activas (3.510 empresas, tabla jb_companies cada hora) |
 | 122 | P1 | Lanzar landings de empleo remoto por puesto y por país de residencia | A medias | Hay landings -en-remoto por puesto; el filtro por residencia fiscal necesita ese dato en la base. |
 | 123 | P1 | Crear landings de empleo sin experiencia por ciudad | Pendiente en la web | Landings junior/prácticas por ciudad filtrando con levelOf del título y una guía de primer CV. |
 | 124 | P1 | Crear landings de empleo para extranjeros por país | Decisión de Carlos | Requiere datos fiables de patrocinio de visado y contenido legal revisado; decidir alcance. |
@@ -357,7 +357,7 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 323 | P1 | Añadir login con Google en un clic | Falta servidor | No hay cuentas con login, el acceso es por enlace; requiere Supabase Auth y cliente OAuth de Google. |
 | 324 | P1 | Añadir Sign in with Apple para usuarios de iPhone | Falta servidor | Requiere sistema de cuentas, cuenta Apple Developer y gestionar el reenvío del correo oculto. |
 | 325 | P1 | Añadir login con LinkedIn que importe el perfil automáticamente | Falta servidor | Requiere Supabase Auth con OpenID de LinkedIn y app de LinkedIn; hoy no hay cuentas con login. |
-| 326 | P1 | Usar enlace mágico por email en vez de contraseña | A medias | La página /acceso ya pide el email; falta la función jb_panel_link_request que envía el enlace. |
+| 326 | P1 | Usar enlace mágico por email en vez de contraseña | Hecho | /acceso envía el enlace del panel por email (jb_panel_link_request: máx. 3 por email y hora, no revela si existe) |
 | 327 | P1 | Pedir solo email en el registro y el resto después | Pendiente en la web | Hoy se piden nombre, email y WhatsApp juntos; se puede dejar solo el email y pedir el resto en el panel. |
 | 328 | P1 | Pedir WhatsApp solo cuando el usuario active avisos por ese canal | Pendiente en la web | El WhatsApp es opcional pero está en el primer paso; moverlo al momento de activar avisos por WhatsApp. |
 | 329 | P1 | Crear onboarding de 5 preguntas con una por pantalla | A medias | Hay pasos con barra y chips de puesto, sueldo y modalidad; tipo de contrato e idiomas necesitan campos en el servidor. |
@@ -498,7 +498,7 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 459 | P3 | Mostrar el sueldo neto aproximado por país | Pendiente en la web | Calculadora orientativa de neto con tablas fiscales por país y aviso de aproximación |
 | 460 | P1 | Añadir bloque de información de empresa en la ficha | Falta servidor | Requiere datos de empresa (sector, tamaño, sede) y páginas /empresa generadas desde la base |
 | 461 | P1 | Mostrar ofertas similares al final de la ficha | A medias | Ficha muestra 5 ofertas parecidas por título y lugar; faltan embeddings y mostrarlas arriba en las cerradas |
-| 462 | P2 | Mostrar más ofertas de la misma empresa en la ficha | Pendiente en la web | Bloque Otras ofertas en esta empresa con una búsqueda por nombre de empresa en la ficha |
+| 462 | P2 | Mostrar más ofertas de la misma empresa en la ficha | Hecho | Enlace «Más ofertas de <empresa>» en cada ficha |
 | 463 | P1 | Hacer fijo el botón de aplicar en móvil | Hecho | Barra fija en móvil con Que mi agente aplique en la ficha; falta añadir guardar a la barra |
 | 464 | P1 | Separar claramente 'Aplicar con Jobersity' de 'Ver oferta original' | Hecho | Dos botones separados: Que mi agente aplique y Ver la oferta original |
 | 465 | P1 | Indicar el uso del cupo gratuito al aplicar | Hecho | Barra de cupo gratis en el panel |
@@ -719,7 +719,7 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 670 | P1 | Agrupa avisos de envíos en un resumen diario en lugar de uno por CV | Falta servidor | Resumen diario agrupado requiere cron y plantilla de email en Supabase |
 | 671 | P1 | Envía un resumen semanal con envíos, respuestas, entrevistas y siguiente paso | Falta servidor | Resumen semanal de los lunes con cifras necesita cron y email desde el backend |
 | 672 | P3 | Incluye en el resumen semanal una mejora concreta del CV basada en resultados | Falta servidor | Sugerencia de mejora del CV según resultados la genera la IA del servidor |
-| 673 | P0 | Añade enlace de baja de un clic en todos los emails no transaccionales | Falta servidor | Cabecera List-Unsubscribe se añade en el envío con Resend del backend |
+| 673 | P0 | Añade enlace de baja de un clic en todos los emails no transaccionales | Hecho | Todos los emails llevan enlace de baja y cabecera List-Unsubscribe (jb_send_email) |
 | 674 | P0 | Envía los avisos en el idioma elegido por el usuario, no en inglés por defecto | Falta servidor | Las plantillas de email y WhatsApp deben usar el idioma del lead en el servidor |
 | 675 | P1 | Añade enlaces profundos en cada aviso que abren la tarjeta concreta del panel | Falta servidor | Enlaces profundos a la tarjeta los genera el envío; el panel podría abrir #id con poco código |
 | 676 | P1 | Convierte el panel en PWA instalable con manifest e icono | A medias | Manifest e iconos maskable hechos; falta service worker para que sea instalable del todo |
@@ -777,7 +777,7 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 723 | P3 | Lanzar chino simplificado empezando por Singapur y Malasia, no China continental | Decisión de Carlos | Chino para Singapur y Malasia: decisión de mercado, traducción y fuentes; China continental descartada |
 | 724 | P1 | Definir estructura de URLs idioma más país solo cuando cambie el contenido | Pendiente en la web | Documentar en el repo la regla idioma más país y aplicarla en rutas y prerender cuando haya variantes |
 | 725 | P1 | Crear variante es-MX con precios en MXN y vocabulario mexicano | Decisión de Carlos | es-MX con precios en MXN requiere fijar precio local y textos revisados; luego es trabajo de web |
-| 726 | P1 | Añadir hreflang al sitemap con x-default en todas las URLs | A medias | sitemap-pages ya lleva xhtml:link con x-default; x-default apunta al español y faltan URLs sin par y ofertas |
+| 726 | P1 | Añadir hreflang al sitemap con x-default en todas las URLs | Hecho | hreflang en sitemap de páginas, landings y empresas |
 | 727 | P1 | Detectar país con la cabecera CF-IPCountry y sugerir, nunca redirigir a la fuerza | Pendiente en la web | Leer CF-IPCountry en el Worker y pasarlo a la SPA para preseleccionar país y mostrar aviso sin redirigir |
 | 728 | P1 | Separar selector de idioma y selector de país en el footer y la cabecera | A medias | Hay selector de idioma y buscador de ciudad; falta un selector de país independiente con cookie y perfil |
 | 729 | P1 | Usar Accept-Language para elegir idioma en la raíz cuando no hay preferencia guardada | Hecho | La raíz elige idioma con el navegador si no hay preferencia |
@@ -865,7 +865,7 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 806 | P0 | Quita prefijos numéricos y sufijos redundantes en nombres de empresa | Hecho | cleanCompany en clean.ts y en el Worker quita números iniciales y 'Company'; el nombre legal aparte iría en el servidor |
 | 807 | P1 | Crea una tabla de empresas canónicas con alias y dominio web | Falta servidor | Tabla de empresas canónicas con alias, dominio, logo y LinkedIn en Supabase; no existe |
 | 808 | P2 | Resuelve el dominio de cada empresa para obtener su logo de forma fiable | Falta servidor | Resolver dominio desde email u URL de oferta y cachear logos en R2 requiere job de servidor y bucket |
-| 809 | P0 | Aplica trim y colapso de espacios a títulos antes de guardar y en JSON-LD | Hecho | cleanTitle recorta y colapsa espacios en web, prerender y JSON-LD del Worker |
+| 809 | P0 | Aplica trim y colapso de espacios a títulos antes de guardar y en JSON-LD | Hecho | Títulos y empresas limpios en la base (2.499 filas, trigger para las nuevas, copia previa) |
 | 810 | P1 | Normaliza títulos en mayúsculas y elimina ruido como (m/f/d) o URGENTE | A medias | Hecho MAYÚSCULAS, (m/f/d) y URGENTE; faltan emojis y códigos de referencia, y guardarlos como metadatos en el servidor |
 | 811 | P2 | Extrae seniority del título a un campo propio (junior, senior, lead, head) | A medias | levelOf deduce el nivel en la web y hay filtro por nivel; falta guardarlo como campo en la base para el encaje del agente |
 | 812 | P0 | Clasifica cada oferta con un código ESCO de ocupación | Falta servidor | Clasificación ESCO con embeddings en la ingesta; no existe |
@@ -930,13 +930,13 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 871 | P0 | Valida el CV por tipo real (magic bytes), tamaño máximo 10 MB y número de páginas | Falta servidor | La web limita tipos al elegir; la comprobación por magic bytes, tamaño y páginas debe hacerse en el servidor |
 | 872 | P1 | Escanea con antivirus cada CV subido antes de procesarlo | Falta servidor | Escaneo antivirus de CV en el pipeline de subida |
 | 873 | P0 | Sube los CV con URL firmada a un bucket privado, nunca público | Falta servidor | URLs firmadas y bucket privado en Supabase Storage; revisar configuración del bucket |
-| 874 | P0 | Activa Row Level Security en todas las tablas de Supabase con datos de usuario | Falta servidor | Revisión de RLS pendiente; ya listada en BACKEND.md |
+| 874 | P0 | Activa Row Level Security en todas las tablas de Supabase con datos de usuario | Hecho | RLS activo en todas las tablas de jobersity; la clave pública no lee ninguna (comprobado en vivo) |
 | 875 | P2 | Cifra en reposo los CV y los teléfonos de WhatsApp con claves por usuario | Falta servidor | Cifrado a nivel de aplicación con claves por usuario en el backend |
 | 876 | P1 | Implementa borrado total de cuenta y CV en autoservicio con confirmación | A medias | Botón de borrar cuenta con confirmación por email escrito ya existe; falta borrado completo y aviso por email en servidor |
 | 877 | P1 | Borra automáticamente CV de visitantes sin registro a las 24 horas | Falta servidor | Cron de purga de CV sin alta a las 24 h en Supabase |
 | 878 | P2 | Permite exportar todos los datos del usuario en un ZIP con JSON y PDFs | Hecho | Exportación de datos en JSON y PDF desde el panel ya existe; un ZIP con los CV originales sería extra |
 | 879 | P1 | Registra en un log auditable cada envío de CV a un reclutador | Falta servidor | Log de cada envío con versión del CV y resultado de entrega en la base; el panel ya lista candidaturas |
-| 880 | P0 | Mueve las claves de Adzuna, IA y email a secretos de Workers y rótalas | Falta acceso de Carlos | No hay claves privadas en el JS ni en el Worker; la rotación cada 90 días necesita las cuentas de Adzuna, IA y Resend |
+| 880 | P0 | Mueve las claves de Adzuna, IA y email a secretos de Workers y rótalas | A medias | Cerradas a la clave pública jb_ai_key y jb_adzuna_creds, que devolvían las claves; falta rotarlas (Carlos) |
 | 881 | P1 | Activa escaneo de secretos y Dependabot en el repositorio | Falta acceso de Carlos | Activar secret scanning, push protection y Dependabot en los ajustes de GitHub de Carlos |
 | 882 | P1 | Protege el asistente IA frente a inyección de prompt desde CV y ofertas | Falta servidor | Delimitar datos y validar el email destino en el prompt y herramientas del agente |
 | 883 | P1 | Corrige el contraste de textos grises y de la caja de CV a ratio 4,5:1 | Hecho | Contraste revisado: grises 6:1, rojo pequeño 6,6:1 |
@@ -970,7 +970,7 @@ Leyenda: **web** = se puede hacer solo en este repo o en el Worker; **servidor**
 | 906 | P1 | Crea el formulario Publicar oferta gratis en /empresas con alta en menos de 2 minutos | Falta servidor | /empresas es outplacement; publicar ofertas exige tabla, función de alta y moderación en Supabase. |
 | 907 | P1 | Haz obligatorio el rango salarial en toda oferta publicada por empresas | Falta servidor | Depende del formulario de ofertas de empresa; la validación del rango debe vivir también en la BD. |
 | 908 | P1 | Verifica empresas por dominio de email corporativo y muestra la insignia Verificada | Falta servidor | Verificar dominio con enlace por email requiere Resend, tabla de empresas y función en Supabase. |
-| 909 | P1 | Crea perfiles públicos de empresa en /empresa/<slug> con ofertas activas y sueldos | Pendiente en la web | Se pueden prerenderizar fichas /empresa/<slug> con las ofertas y sueldos ya leídos en el build, con JSON-LD. |
+| 909 | P1 | Crea perfiles públicos de empresa en /empresa/<slug> con ofertas activas y sueldos | Hecho | Perfiles de empresa con ofertas, ciudades y % remoto; sueldos por empresa pendientes |
 | 910 | P0 | Normaliza nombres de empresa antes de crear perfiles para evitar casos como 6000 Accenture | A medias | cleanCompany en src/lib/clean.ts limpia prefijos y sufijos; falta diccionario de alias para unificar perfiles. |
 | 911 | P2 | Permite a la empresa reclamar su perfil con verificación de dominio | Falta servidor | Reclamar perfil requiere cuentas de empresa, verificación de dominio y emails desde Supabase. |
 | 912 | P2 | Lanza opiniones de empleados moderadas con verificación por email corporativo | Falta servidor | Opiniones con verificación por email corporativo y moderación necesitan BD, emails y panel de moderación. |
