@@ -52,6 +52,27 @@ export async function signIn(email: string, password: string): Promise<Session> 
   return s;
 }
 
+// Acceso sin contraseña: Supabase envía un código de un solo uso (y un enlace) al email
+export async function sendOtp(email: string, redirectTo: string) {
+  const r = await fetch(`${SB_URL}/auth/v1/otp?redirect_to=${encodeURIComponent(redirectTo)}`, {
+    method: "POST",
+    headers: { apikey: SB_ANON, "Content-Type": "application/json" },
+    body: JSON.stringify({ email: email.trim().toLowerCase(), create_user: false }),
+  });
+  if (!r.ok && r.status !== 400 && r.status !== 422) {
+    const j = await r.json().catch(() => ({}));
+    throw new Error((j as { msg?: string }).msg || `Error ${r.status}`);
+  }
+}
+
+export async function verifyOtp(email: string, token: string): Promise<Session> {
+  const j = await authFetch("verify", { type: "email", email: email.trim().toLowerCase(), token: token.replace(/\s/g, "") });
+  const s = fromResponse(j);
+  if (!s.email) s.email = email.trim().toLowerCase();
+  save(s);
+  return s;
+}
+
 export async function sendReset(email: string, redirectTo: string) {
   await authFetch("recover", { email, redirect_to: redirectTo });
 }

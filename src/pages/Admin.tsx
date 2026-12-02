@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { getSession, signIn, signOut, updatePassword, sessionFromHash, rpc, signedCvUrl, Session } from "@/lib/auth";
+import { getSession, signOut, sendOtp, verifyOtp, sessionFromHash, rpc, signedCvUrl, Session } from "@/lib/auth";
+import Agency from "@/pages/AdminAgency";
 
-const ADMIN_EMAIL = "rrppspain@gmail.com";
 const RED = "#E8192C";
 const INK = "#111827";
 const MUTED = "#6B7280";
@@ -39,57 +39,52 @@ function planBadge(l: Lead) {
   return <Badge bg="#F3F4F6" fg="#6B7280">Gratis</Badge>;
 }
 
-/* ───────────── LOGIN ───────────── */
+/* ───────────── LOGIN (código de un solo uso por email) ───────────── */
 function Login({ onIn }: { onIn: (s: Session) => void }) {
-  const [exists, setExists] = useState<boolean | null>(null);
-  const [mode, setMode] = useState<"login" | "create" | "reset" | "newpass">("login");
-  const [pw, setPw] = useState("");
-  const [pw2, setPw2] = useState("");
+  const [email, setEmail] = useState(() => { try { return localStorage.getItem("jb_admin_email") || ""; } catch { return ""; } });
+  const [step, setStep] = useState<"email" | "code">("email");
   const [code, setCode] = useState("");
-  const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  const [recovery, setRecovery] = useState<Session | null>(null);
+  const [wait, setWait] = useState(0);
 
   useEffect(() => {
     const h = sessionFromHash();
-    if (h && h.type === "recovery") {
-      setRecovery(h.session);
-      setMode("newpass");
-    } else if (h) {
-      onIn(h.session);
-      return;
-    }
-    rpc<boolean>("jb_admin_exists").then((x) => {
-      setExists(x);
-      if (!h) setMode(x ? "login" : "create");
-    }).catch(() => setExists(true));
+    if (h) onIn(h.session);
   }, [onIn]);
 
-  async function go(e: React.FormEvent) {
-    e.preventDefault();
+  useEffect(() => {
+    if (!wait) return;
+    const t = setTimeout(() => setWait(wait - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
+
+  async function send(e?: React.FormEvent) {
+    e?.preventDefault();
     setErr("");
-    setMsg("");
+    const em = email.trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return setErr("Escribe un email válido.");
     try {
       setBusy(true);
-      if (mode === "create" || mode === "newpass" || mode === "reset") {
-        if ((mode === "create" || mode === "reset") && code.trim().length < 6) throw new Error("Introduce el código de activación.");
-        if (pw.length < 10) throw new Error("Mínimo 10 caracteres.");
-        if (pw !== pw2) throw new Error("Las contraseñas no coinciden.");
-      }
-      if (mode === "create" || mode === "reset") {
-        const ok = await rpc<boolean>("jb_admin_setup", { p_code: code.trim().toUpperCase(), p_password: pw });
-        if (!ok) throw new Error("Código no válido o caducado.");
-        onIn(await signIn(ADMIN_EMAIL, pw));
-      } else if (mode === "login") {
-        onIn(await signIn(ADMIN_EMAIL, pw));
-      } else if (mode === "newpass" && recovery) {
-        await updatePassword(recovery.access_token, pw);
-        onIn(recovery);
-      }
+      try { localStorage.setItem("jb_admin_email", em); } catch { /* nada */ }
+      await sendOtp(em, `${window.location.origin}/admin`);
+      setStep("code");
+      setWait(60);
     } catch (x) {
-      const m = (x as Error).message || "Error";
-      setErr(/invalid login/i.test(m) ? "Contraseña incorrecta." : /not confirmed/i.test(m) ? "Falta confirmar el email: revisa tu bandeja." : m);
+      setErr(/rate|seconds/i.test((x as Error).message) ? "Espera un minuto antes de pedir otro código." : (x as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function verify(e: React.FormEvent) {
+    e.preventDefault();
+    setErr("");
+    try {
+      setBusy(true);
+      onIn(await verifyOtp(email, code));
+    } catch (x) {
+      setErr(/expired|invalid/i.test((x as Error).message) ? "Código incorrecto o caducado. Pide uno nuevo." : (x as Error).message);
     } finally {
       setBusy(false);
     }
@@ -98,40 +93,29 @@ function Login({ onIn }: { onIn: (s: Session) => void }) {
   const input = "w-full rounded-xl border px-4 py-3 text-[16px] outline-none focus:border-[#E8192C]";
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#FAFAFA] px-4" style={{ fontFamily: "Inter, system-ui, sans-serif", color: INK }}>
-      <form onSubmit={go} className="w-full max-w-sm rounded-3xl border bg-white p-7 shadow-sm" style={{ borderColor: LINE }}>
+      <form onSubmit={step === "email" ? send : verify} className="w-full max-w-sm rounded-3xl border bg-white p-7 shadow-sm" style={{ borderColor: LINE }}>
         <div className="flex items-center gap-2 text-lg font-extrabold">
           <span className="flex h-7 w-7 items-center justify-center rounded-lg text-white" style={{ background: RED }}>J</span> Jobersity · Admin
         </div>
-        <h1 className="mt-6 text-2xl font-extrabold">
-          {mode === "create" ? "Crea tu contraseña" : mode === "reset" ? "Recuperar acceso" : mode === "newpass" ? "Nueva contraseña" : "Entrar"}
-        </h1>
-        <p className="mt-1 text-sm" style={{ color: MUTED }}>{ADMIN_EMAIL}</p>
-        {exists === null && mode !== "newpass" ? (
-          <p className="mt-6 text-sm" style={{ color: MUTED }}>Cargando…</p>
+        <h1 className="mt-6 text-2xl font-extrabold">{step === "email" ? "Entrar" : "Revisa tu email"}</h1>
+        <p className="mt-1 text-sm" style={{ color: MUTED }}>
+          {step === "email" ? "Sin contraseña: te enviamos un código de un solo uso." : <>Si <b>{email}</b> tiene acceso, te ha llegado un código. También puedes pulsar el enlace del email.</>}
+        </p>
+        {step === "email" ? (
+          <input className={`${input} mt-5`} style={{ borderColor: LINE }} type="email" placeholder="tu@email.com" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" autoFocus />
         ) : (
-          <>
-            {(mode === "create" || mode === "reset") && (
-              <input className={`${input} mt-5`} style={{ borderColor: LINE }} placeholder="Código de activación (JB-XXXX-XXXX)" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="one-time-code" autoFocus />
-            )}
-            {(
-              <input className={`${input} ${mode === "login" || mode === "newpass" ? "mt-5" : "mt-3"}`} style={{ borderColor: LINE }} type="password" placeholder="Contraseña" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete={mode === "login" ? "current-password" : "new-password"} autoFocus={mode === "login" || mode === "newpass"} />
-            )}
-            {mode !== "login" && (
-              <input className={`${input} mt-3`} style={{ borderColor: LINE }} type="password" placeholder="Repite la contraseña" value={pw2} onChange={(e) => setPw2(e.target.value)} autoComplete="new-password" />
-            )}
-            <button disabled={busy} className="mt-4 w-full rounded-xl py-3 font-bold text-white disabled:opacity-60" style={{ background: RED }}>
-              {busy ? "…" : mode === "create" ? "Crear y entrar" : mode === "reset" ? "Cambiar y entrar" : mode === "newpass" ? "Guardar y entrar" : "Entrar"}
-            </button>
-            {mode === "login" && (
-              <button type="button" onClick={() => setMode("reset")} className="mt-3 w-full text-sm underline" style={{ color: MUTED }}>¿Olvidaste la contraseña? Usa un código de activación</button>
-            )}
-            {mode === "reset" && (
-              <button type="button" onClick={() => setMode("login")} className="mt-3 w-full text-sm underline" style={{ color: MUTED }}>Volver</button>
-            )}
-          </>
+          <input className={`${input} mt-5 text-center font-mono text-xl tracking-[0.3em]`} style={{ borderColor: LINE }} inputMode="numeric" placeholder="Código" value={code} onChange={(e) => setCode(e.target.value.replace(/[^0-9]/g, "").slice(0, 10))} autoComplete="one-time-code" autoFocus />
+        )}
+        <button disabled={busy || (step === "code" && code.length < 6)} className="mt-4 w-full rounded-xl py-3 font-bold text-white disabled:opacity-60" style={{ background: RED }}>
+          {busy ? "…" : step === "email" ? "Enviarme el código" : "Entrar"}
+        </button>
+        {step === "code" && (
+          <div className="mt-3 flex justify-between text-sm" style={{ color: MUTED }}>
+            <button type="button" className="underline" onClick={() => { setStep("email"); setCode(""); }}>Cambiar email</button>
+            <button type="button" className="underline disabled:no-underline disabled:opacity-50" disabled={wait > 0 || busy} onClick={() => send()}>{wait ? `Reenviar (${wait}s)` : "Reenviar código"}</button>
+          </div>
         )}
         {err && <p role="alert" className="mt-3 text-sm font-semibold" style={{ color: RED }}>{err}</p>}
-        {msg && <p className="mt-3 rounded-xl p-3 text-sm font-semibold" style={{ background: SOFT, color: INK }}>{msg}</p>}
       </form>
     </div>
   );
@@ -172,7 +156,7 @@ export default function Admin() {
 }
 
 function Dashboard({ session, onOut }: { session: Session; onOut: () => void }) {
-  const [tab, setTab] = useState<"resumen" | "usuarios" | "aplicaciones" | "reclutadores" | "embudo">("resumen");
+  const [tab, setTab] = useState<"agencia" | "resumen" | "usuarios" | "aplicaciones" | "reclutadores" | "embudo">(() => (new URLSearchParams(window.location.search).get("tab") as "agencia") || "agencia");
   const [stats, setStats] = useState<Stats | null>(null);
   const [leads, setLeads] = useState<Lead[]>([]);
   const [q, setQ] = useState("");
@@ -244,10 +228,10 @@ function Dashboard({ session, onOut }: { session: Session; onOut: () => void }) 
             <span className="flex h-7 w-7 items-center justify-center rounded-lg text-white" style={{ background: RED }}>J</span>
             <span className="hidden sm:inline">Jobersity · Admin</span>
           </div>
-          <div className="flex items-center gap-1 rounded-xl p-1" style={{ background: "#F3F4F6" }}>
-            {(["resumen", "embudo", "usuarios", "aplicaciones", "reclutadores"] as const).map((t) => (
+          <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-xl p-1" style={{ background: "#F3F4F6" }}>
+            {(["agencia", "resumen", "embudo", "usuarios", "aplicaciones", "reclutadores"] as const).map((t) => (
               <button key={t} onClick={() => setTab(t)} className="rounded-lg px-3 py-1.5 text-sm font-bold capitalize" style={tab === t ? { background: "#fff", boxShadow: "0 1px 2px rgba(0,0,0,.08)" } : { color: MUTED }}>
-                {t === "reclutadores" ? "Envíos a reclutadores" : t}
+                {t === "reclutadores" ? "Envíos a reclutadores" : t === "agencia" ? "Agencia (Equinox)" : t}
               </button>
             ))}
           </div>
@@ -259,6 +243,7 @@ function Dashboard({ session, onOut }: { session: Session; onOut: () => void }) 
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-6">
+        {tab === "agencia" && <Agency call={call} onDone={setToast} who={session.email} />}
         {tab === "resumen" && stats && <Resumen stats={stats} call={call} onDone={(m) => { setToast(m); load(); }} />}
         {tab === "aplicaciones" && <ApplyQueue call={call} onDone={setToast} />}
         {tab === "reclutadores" && <RecruiterEmailQueue call={call} onDone={setToast} />}
