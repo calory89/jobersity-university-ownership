@@ -124,7 +124,7 @@ export default function Agency({ call, onDone, who }: { call: Call; onDone: (m: 
   const active = (p: P) => !["won", "lost", "dnc", "nurture"].includes(p.status);
   const due = useMemo(() => rows.filter((p) => active(p) && p.next_followup && p.next_followup <= today()).sort((a, b) => (a.next_followup || "").localeCompare(b.next_followup || "")), [rows]);
   const invitedToday = Number(k?.invitados_hoy || 0);
-  const toInvite = useMemo(() => rows.filter((p) => ["new", "ready"].includes(p.status) && p.msgs && p.score >= 55).slice(0, Math.max(0, DAILY_INVITES - invitedToday)), [rows, invitedToday]);
+  const toInvite = useMemo(() => rows.filter((p) => ["new", "ready"].includes(p.status) && p.msgs && p.score >= 50).sort((a, b) => Number(!!b.dm_linkedin) - Number(!!a.dm_linkedin) || b.score - a.score).slice(0, Math.max(0, DAILY_INVITES - invitedToday)), [rows, invitedToday]);
   const contract = useMemo(() => rows.filter((p) => p.contract_recruiter_roles > 0), [rows]);
 
   const list = useMemo(() => {
