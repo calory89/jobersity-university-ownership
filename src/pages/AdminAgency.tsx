@@ -244,7 +244,8 @@ export default function Agency({ call, onDone, who }: { call: Call; onDone: (m: 
     return /carlos/i.test(who) ? "es" : "en";
   });
   LANG = lang;
-  const switchLang = (l: Lang) => { setLang(l); try { localStorage.setItem("ag_lang", l); } catch { /* ignore */ } };
+  const switchLang = (l: Lang) => { setLang(l); try { localStorage.setItem("ag_lang", l); } catch { /* ignore */ } window.dispatchEvent(new Event("ag_lang")); };
+  useEffect(() => { try { if (!localStorage.getItem("ag_lang")) { localStorage.setItem("ag_lang", lang); window.dispatchEvent(new Event("ag_lang")); } } catch { /* ignore */ } }, [lang]);
   const [view, setView] = useState<"hoy" | "lista" | "aplicar" | "perfil" | "como">("hoy");
   const [rows, setRows] = useState<P[]>([]);
   const [k, setK] = useState<K | null>(null);

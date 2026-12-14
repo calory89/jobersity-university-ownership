@@ -2,6 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { getSession, signOut, sendOtp, verifyOtp, sessionFromHash, rpc, signedCvUrl, Session } from "@/lib/auth";
 import Agency from "@/pages/AdminAgency";
 
+function isEn(): boolean {
+  try { const v = localStorage.getItem("ag_lang"); if (v) return v === "en"; } catch { /* nada */ }
+  return typeof navigator !== "undefined" && !/^es/i.test(navigator.language || "");
+}
+const L = (es: string, en: string) => (isEn() ? en : es);
+const TAB_EN: Record<string, string> = { agencia: "Agency (Equinox)", resumen: "Summary", embudo: "Funnel", usuarios: "Users", aplicaciones: "Applications", reclutadores: "Recruiter sends" };
+
 const RED = "#E8192C";
 const INK = "#111827";
 const MUTED = "#6B7280";
@@ -63,7 +70,7 @@ function Login({ onIn }: { onIn: (s: Session) => void }) {
     e?.preventDefault();
     setErr("");
     const em = email.trim().toLowerCase();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return setErr("Escribe un email válido.");
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return setErr(L("Escribe un email válido.", "Enter a valid email."));
     try {
       setBusy(true);
       try { localStorage.setItem("jb_admin_email", em); } catch { /* nada */ }
@@ -71,7 +78,7 @@ function Login({ onIn }: { onIn: (s: Session) => void }) {
       setStep("code");
       setWait(60);
     } catch (x) {
-      setErr(/rate|seconds/i.test((x as Error).message) ? "Espera un minuto antes de pedir otro código." : (x as Error).message);
+      setErr(/rate|seconds/i.test((x as Error).message) ? L("Espera un minuto antes de pedir otro código.", "Wait a minute before asking for another code.") : (x as Error).message);
     } finally {
       setBusy(false);
     }
@@ -84,7 +91,7 @@ function Login({ onIn }: { onIn: (s: Session) => void }) {
       setBusy(true);
       onIn(await verifyOtp(email, code));
     } catch (x) {
-      setErr(/expired|invalid/i.test((x as Error).message) ? "Código incorrecto o caducado. Pide uno nuevo." : (x as Error).message);
+      setErr(/expired|invalid/i.test((x as Error).message) ? L("Código incorrecto o caducado. Pide uno nuevo.", "Wrong or expired code. Ask for a new one.") : (x as Error).message);
     } finally {
       setBusy(false);
     }
@@ -97,22 +104,22 @@ function Login({ onIn }: { onIn: (s: Session) => void }) {
         <div className="flex items-center gap-2 text-lg font-extrabold">
           <span className="flex h-7 w-7 items-center justify-center rounded-lg text-white" style={{ background: RED }}>J</span> Jobersity · Admin
         </div>
-        <h1 className="mt-6 text-2xl font-extrabold">{step === "email" ? "Entrar" : "Revisa tu email"}</h1>
+        <h1 className="mt-6 text-2xl font-extrabold">{step === "email" ? L("Entrar", "Sign in") : L("Revisa tu email", "Check your email")}</h1>
         <p className="mt-1 text-sm" style={{ color: MUTED }}>
-          {step === "email" ? "Sin contraseña: te enviamos un código de un solo uso." : <>Si <b>{email}</b> tiene acceso, te ha llegado un código. También puedes pulsar el enlace del email.</>}
+          {step === "email" ? L("Sin contraseña: te enviamos un código de un solo uso.", "No password: we email you a one-time code.") : isEn() ? <>If <b>{email}</b> has access, a code is on its way. You can also click the link in the email.</> : <>Si <b>{email}</b> tiene acceso, te ha llegado un código. También puedes pulsar el enlace del email.</>}
         </p>
         {step === "email" ? (
-          <input className={`${input} mt-5`} style={{ borderColor: LINE }} type="email" placeholder="tu@email.com" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" autoFocus />
+          <input className={`${input} mt-5`} style={{ borderColor: LINE }} type="email" placeholder={L("tu@email.com", "you@email.com")} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" autoFocus />
         ) : (
-          <input className={`${input} mt-5 text-center font-mono text-xl tracking-[0.3em]`} style={{ borderColor: LINE }} inputMode="numeric" placeholder="Código" value={code} onChange={(e) => setCode(e.target.value.replace(/[^0-9]/g, "").slice(0, 10))} autoComplete="one-time-code" autoFocus />
+          <input className={`${input} mt-5 text-center font-mono text-xl tracking-[0.3em]`} style={{ borderColor: LINE }} inputMode="numeric" placeholder={L("Código", "Code")} value={code} onChange={(e) => setCode(e.target.value.replace(/[^0-9]/g, "").slice(0, 10))} autoComplete="one-time-code" autoFocus />
         )}
         <button disabled={busy || (step === "code" && code.length < 6)} className="mt-4 w-full rounded-xl py-3 font-bold text-white disabled:opacity-60" style={{ background: RED }}>
-          {busy ? "…" : step === "email" ? "Enviarme el código" : "Entrar"}
+          {busy ? "…" : step === "email" ? L("Enviarme el código", "Email me a code") : L("Entrar", "Sign in")}
         </button>
         {step === "code" && (
           <div className="mt-3 flex justify-between text-sm" style={{ color: MUTED }}>
-            <button type="button" className="underline" onClick={() => { setStep("email"); setCode(""); }}>Cambiar email</button>
-            <button type="button" className="underline disabled:no-underline disabled:opacity-50" disabled={wait > 0 || busy} onClick={() => send()}>{wait ? `Reenviar (${wait}s)` : "Reenviar código"}</button>
+            <button type="button" className="underline" onClick={() => { setStep("email"); setCode(""); }}>{L("Cambiar email", "Change email")}</button>
+            <button type="button" className="underline disabled:no-underline disabled:opacity-50" disabled={wait > 0 || busy} onClick={() => send()}>{wait ? `${L("Reenviar", "Resend")} (${wait}s)` : L("Reenviar código", "Resend code")}</button>
           </div>
         )}
         {err && <p role="alert" className="mt-3 text-sm font-semibold" style={{ color: RED }}>{err}</p>}
@@ -147,8 +154,8 @@ export default function Admin() {
   if (isAdmin === false)
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-white p-6 text-center" style={{ fontFamily: "Inter, system-ui, sans-serif" }}>
-        <p className="text-lg font-bold">Esta cuenta no tiene acceso de administrador.</p>
-        <button className="underline" onClick={() => { signOut(); setSession(null); }}>Salir</button>
+        <p className="text-lg font-bold">{L("Esta cuenta no tiene acceso de administrador.", "This account has no admin access.")}</p>
+        <button className="underline" onClick={() => { signOut(); setSession(null); }}>{L("Salir", "Sign out")}</button>
       </div>
     );
   if (isAdmin === null) return null;
@@ -157,6 +164,8 @@ export default function Admin() {
 
 function Dashboard({ session, onOut }: { session: Session; onOut: () => void }) {
   const [tab, setTab] = useState<"agencia" | "resumen" | "usuarios" | "aplicaciones" | "reclutadores" | "embudo">(() => (new URLSearchParams(window.location.search).get("tab") as "agencia") || "agencia");
+  const [, setLangTick] = useState(0);
+  useEffect(() => { const f = () => setLangTick((n) => n + 1); window.addEventListener("ag_lang", f); return () => window.removeEventListener("ag_lang", f); }, []);
   const [stats, setStats] = useState<Stats | null>(null);
   const [leads, setLeads] = useState<Lead[]>([]);
   const [q, setQ] = useState("");
@@ -231,13 +240,13 @@ function Dashboard({ session, onOut }: { session: Session; onOut: () => void }) 
           <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-xl p-1" style={{ background: "#F3F4F6" }}>
             {(["agencia", "resumen", "embudo", "usuarios", "aplicaciones", "reclutadores"] as const).map((t) => (
               <button key={t} onClick={() => setTab(t)} className="rounded-lg px-3 py-1.5 text-sm font-bold capitalize" style={tab === t ? { background: "#fff", boxShadow: "0 1px 2px rgba(0,0,0,.08)" } : { color: MUTED }}>
-                {t === "reclutadores" ? "Envíos a reclutadores" : t === "agencia" ? "Agencia (Equinox)" : t}
+                {isEn() ? TAB_EN[t] : t === "reclutadores" ? "Envíos a reclutadores" : t === "agencia" ? "Agencia (Equinox)" : t}
               </button>
             ))}
           </div>
           <div className="flex items-center gap-3 text-sm">
             <button onClick={load} className="font-semibold" style={{ color: MUTED }}>{loading ? "…" : "↻"}</button>
-            <button onClick={onOut} className="font-semibold" style={{ color: MUTED }}>Salir</button>
+            <button onClick={onOut} className="font-semibold" style={{ color: MUTED }}>{L("Salir", "Sign out")}</button>
           </div>
         </div>
       </header>
