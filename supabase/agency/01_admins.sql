@@ -9,10 +9,11 @@ create table if not exists jobersity.jb_admins (
 );
 alter table jobersity.jb_admins enable row level security;
 
-insert into jobersity.jb_admins(email, uid, name) values
-  ('rrppspain@gmail.com', (select id from auth.users where lower(email)='rrppspain@gmail.com'), 'Carlos'),
-  ('lisamikougc@gmail.com', (select id from auth.users where lower(email)='lisamikougc@gmail.com'), 'Lisa')
-on conflict (email) do update set uid = coalesce(excluded.uid, jb_admins.uid), name = excluded.name;
+-- Los administradores reales NO se escriben en este archivo: el repositorio es publico y un correo personal no debe quedar aqui.
+-- El alta se hace desde el repositorio privado claude-ops (data/jobersity/ag_admins.sql), con esta forma:
+--   insert into jobersity.jb_admins(email, uid, name)
+--   values ('<correo>', (select id from auth.users where lower(email) = '<correo>'), '<nombre>')
+--   on conflict (email) do update set uid = coalesce(excluded.uid, jb_admins.uid), name = excluded.name;
 
 create or replace function jobersity.jb_is_admin()
  returns boolean language sql stable security definer set search_path to 'jobersity' as $$
